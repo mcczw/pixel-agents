@@ -56,6 +56,7 @@ import type { ExternalAssets, OfficeAssets } from './externalAssets.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
+import { officeLaunchChoice } from './officeLaunch.js';
 import { getPaletteCount } from './paletteAssigner.js';
 import { handlePcShellMessage, type PcShellRegistry, type PcShellView } from './pcShells.js';
 import type { ConsentEffects } from './providers/hook/consentExecutor.js';
@@ -205,7 +206,7 @@ function launchDepsFor(
     store: ctx.store,
     runtime,
     ptyManager,
-    provider: claudeProvider,
+    provider: officeLaunchChoice().provider,
     mcp: ctx.officeMcp,
     hostDirectories: hostDirectoriesFor(ctx),
   };

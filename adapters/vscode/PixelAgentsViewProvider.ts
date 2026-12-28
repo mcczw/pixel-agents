@@ -66,6 +66,7 @@ import {
 } from '../../server/src/layoutPersistence.js';
 import type { OfficeMcpFeature } from '../../server/src/mcp/composeOfficeMcp.js';
 import type { OfficePlaceFacts } from '../../server/src/officeFacts.js';
+import { officeLaunchChoice } from '../../server/src/officeLaunch.js';
 import { getPaletteCount } from '../../server/src/paletteAssigner.js';
 import { isInsideFolder, PathSet } from '../../server/src/pathKey.js';
 import { handlePcShellMessage } from '../../server/src/pcShells.js';
@@ -83,6 +84,7 @@ import {
   hookProviderById,
   hookProviders,
 } from '../../server/src/providers/index.js';
+import { localTranscriptPollers } from '../../server/src/providers/localTranscripts/poller.js';
 import { recentCharactersMessage, recordCharacterUse } from '../../server/src/recentCharacters.js';
 import { PixelAgentsServer } from '../../server/src/server.js';
 import { applyUsageBridgeChoice, usageSnapshotMessages } from '../../server/src/usageLimits.js';
@@ -106,6 +108,7 @@ import {
   CONFIG_KEY_AUTO_SPAWN_AGENT,
   LAYOUT_REVISION_KEY,
 } from './constants.js';
+import { launchHooksOnlyTool } from './hooksOnlyLaunch.js';
 import { workspaceDirectories } from './hostDirectories.js';
 import { TerminalProcesses } from './terminalProcesses.js';
 import { createVscodeOfficeMcp, type VscodeOfficeAssets } from './vscodeOfficeMcp.js';
@@ -360,6 +363,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       isOwnFolder: (cwd) =>
         (vscode.workspace.workspaceFolders ?? []).some((f) => isInsideFolder(f.uri.fsPath, cwd)),
     });
+    for (const poller of localTranscriptPollers()) this.runtime.addPollingProvider(poller);
 
     this.initServer();
   }
@@ -722,6 +726,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // The Permission mode is a persisted per-host setting, never a
         // per-launch field: the webview sends only where to launch (and,
         // picked from the roster, which character).
+        const choice = officeLaunchChoice();
         const permissions = launchPermissions(claudeProvider, permissionModeOf(this.adapter));
         const directoryPath =
           typeof message.directoryPath === 'string' ? message.directoryPath : undefined;
@@ -730,6 +735,24 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // workspace folder (multi-root included) or user Directory that is a repo.
         const launch = async (where?: WorktreeTerminalLaunch): Promise<number | null> => {
           try {
+            if (choice.tool !== 'claude') {
+              if (message.worktree === true) {
+                throw new Error(
+                  'A Worktree launch starts Claude Code. + is set to launch another tool.',
+                );
+              }
+              const cwd =
+                directoryPath ?? vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? os.homedir();
+              return await launchHooksOnlyTool({
+                provider: choice.provider,
+                cwd,
+                directory,
+                palette: picked,
+                store: this.store,
+                runtime: this.runtime,
+                nextTerminalIndex: this.store.nextTerminalIndex,
+              });
+            }
             return await this.launchTerminal({
               cwd: directoryPath,
               ...where,
@@ -739,9 +762,16 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
             });
           } catch (err) {
             console.error('[Pixel Agents] The terminal failed to start:', err);
+            void vscode.window.showErrorMessage(err instanceof Error ? err.message : String(err));
             return null;
           }
         };
+        if (message.worktree === true && choice.tool !== 'claude') {
+          void vscode.window.showErrorMessage(
+            'A Worktree launch starts Claude Code. + is set to launch another tool.',
+          );
+          return;
+        }
         const launched =
           message.worktree === true
             ? await this.worktrees.launch(directoryPath, directory, message, launch)

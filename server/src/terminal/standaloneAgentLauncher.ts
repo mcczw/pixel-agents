@@ -28,8 +28,10 @@ import { JSONL_POLL_INTERVAL_MS, RESUME_FALLBACK_POLLS } from '../constants.js';
 import { clearContextUsage } from '../contextUsage.js';
 import { startFileWatching } from '../fileWatcher.js';
 import { directoryNameFor } from '../hostDirectory.js';
+import { noteHooksOnlyLaunch } from '../launchBind.js';
 import { type AgentMcpAccess, officeMcpLaunchExtras } from '../mcp/officeMcp.js';
 import { gistOf } from '../messageShow.js';
+import { isHooksOnlyLaunch } from '../officeLaunch.js';
 import { assignPaletteIfNeeded } from '../paletteAssigner.js';
 import { adoptResumedTranscript } from '../resumedTranscript.js';
 import { transcriptFileName } from '../transcriptNames.js';
@@ -109,17 +111,19 @@ export function launchStandaloneAgent(
     return null;
   }
 
+  const hooksOnly = isHooksOnlyLaunch(provider);
   const dirs = provider.getSessionDirs?.(cwd) ?? [];
-  if (dirs.length === 0) {
+  if (!hooksOnly && dirs.length === 0) {
     console.error('[Pixel Agents] Terminal: provider returned no session dirs');
     return null;
   }
   // A resumed session's transcript is wherever the CLI filed it (under the
   // Directory's resolved path, when it was reached through a symlink).
-  const jsonlFile =
-    options.resume?.transcript ??
-    path.join(dirs[0], transcriptFileName(sessionId, provider.sessionFilePattern));
-  const projectDir = path.dirname(jsonlFile);
+  const jsonlFile = hooksOnly
+    ? ''
+    : (options.resume?.transcript ??
+      path.join(dirs[0]!, transcriptFileName(sessionId, provider.sessionFilePattern)));
+  const projectDir = hooksOnly ? cwd : path.dirname(jsonlFile);
 
   const id = store.nextAgentId.current++;
 
@@ -153,6 +157,8 @@ export function launchStandaloneAgent(
     // for a launch into no Directory at all.
     directoryName: directory?.name ?? directoryNameFor(cwd),
     providerId: provider.id,
+    hooksOnly: hooksOnly || undefined,
+    hookDelivered: hooksOnly || undefined,
     seatId: options.asks?.seatId ?? options.resume?.seatId,
     worktree: options.worktree,
     nickname: options.asks?.nickname,
@@ -206,6 +212,7 @@ export function launchStandaloneAgent(
   }
 
   admitTerminalAgent(deps, agent, session);
+  if (hooksOnly) noteHooksOnlyLaunch(id, cwd);
   // --trust-directories: the CLI's trust question, should this folder raise it, is answered for the user.
   if (trustsDirectories()) {
     void answerTrustPrompt(session, provider, () => ptyManager.get(id) === session).then(
@@ -320,7 +327,7 @@ function admitTerminalAgent(
 
   // Pre-register the expected JSONL so the project scanner doesn't mistake it
   // for a /clear file, exactly as the VS Code path does.
-  runtime.knownJsonlFiles.add(agent.jsonlFile);
+  if (agent.jsonlFile) runtime.knownJsonlFiles.add(agent.jsonlFile);
   store.set(id, agent);
   runtime.registerAgent(agent.sessionId, id);
 
@@ -344,7 +351,7 @@ function admitTerminalAgent(
     void retireWorktreesLeftBy(store, agent);
   });
 
-  startJsonlPoll(deps, id, agent);
+  if (!agent.hooksOnly) startJsonlPoll(deps, id, agent);
 }
 
 /**

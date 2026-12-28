@@ -22,6 +22,12 @@ export const CLEAR_IDLE_THRESHOLD_MS = 2000;
 
 // ── External Session Detection ──────────────────────────────
 export const EXTERNAL_SCAN_INTERVAL_MS = 3000;
+/** How often local Cursor and Grok Build transcripts are scanned. */
+export const LOCAL_TRANSCRIPT_POLL_INTERVAL_MS = EXTERNAL_SCAN_INTERVAL_MS;
+/** A hooks-only + launch waits this long for the CLI's own session id. */
+export const HOOKS_ONLY_LAUNCH_BIND_MS = 60_000;
+/** A local transcript session whose files have gone quiet this long leaves the office. */
+export const LOCAL_TRANSCRIPT_IDLE_END_MS = 30 * 60_000;
 /** Only adopt JSONL files modified within this window */
 export const EXTERNAL_ACTIVE_THRESHOLD_MS = 120_000; // 2 minutes
 /** Remove external agents after this much inactivity */

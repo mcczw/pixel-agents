@@ -34,7 +34,7 @@ const TOOL_COMMANDS: Readonly<Record<string, readonly string[]>> = {
 /** Whether `provider`'s tool is on this machine. */
 export function toolDetected(provider: Pick<HookProvider, 'id' | 'isCliInstalled'>): boolean {
   if (provider.isCliInstalled) return provider.isCliInstalled();
-  if (provider.id === 'cursor' && /cursor/i.test(hostAppName)) return true;
+  if (provider.id === 'cursor' && /cursor|grok build/i.test(hostAppName)) return true;
   return (TOOL_COMMANDS[provider.id] ?? []).some((name) => executableOnPath(name));
 }
 

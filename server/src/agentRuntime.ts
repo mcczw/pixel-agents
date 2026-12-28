@@ -46,6 +46,7 @@ import {
 } from './fileWatcher.js';
 import type { HookEvent, SessionOrigin } from './hookEventHandler.js';
 import { HookEventHandler } from './hookEventHandler.js';
+import { claimHooksOnlyLaunch } from './launchBind.js';
 import { assignPaletteIfNeeded } from './paletteAssigner.js';
 import { PathSet, pathsMatch } from './pathKey.js';
 import { type PollingHandle, pollingHookShim, startPolling } from './providers/polling.js';
@@ -375,6 +376,19 @@ export class AgentRuntime {
           `(folder not in this office, Watch All Sessions off)`,
       );
       return;
+    }
+    const launchedId = claimHooksOnlyLaunch(cwd);
+    if (launchedId !== undefined) {
+      const launched = this.store.get(launchedId);
+      if (launched) {
+        this.unregisterAgent(launched.sessionId);
+        launched.sessionId = sessionId;
+        launched.providerId = origin.providerId;
+        launched.cwd = cwd;
+        this.registerAgent(sessionId, launchedId);
+        this.store.persist();
+        return;
+      }
     }
     adoptExternalSessionFromHook(
       sessionId,

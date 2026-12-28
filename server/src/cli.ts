@@ -48,6 +48,7 @@ import {
   hookProviderById,
   hookProviders,
 } from './providers/index.js';
+import { localTranscriptPollers } from './providers/localTranscripts/poller.js';
 import { PixelAgentsServer } from './server.js';
 import { ptyAgentTerminals } from './terminal/agentTerminals.js';
 import { StandalonePcShells } from './terminal/pcShells.js';
@@ -371,6 +372,7 @@ async function main(): Promise<void> {
       isOwnFolder: (cwd) =>
         listDirectoryLocations([hostDirectory()]).some((d) => isInsideFolder(d.path, cwd)),
     });
+    for (const poller of localTranscriptPollers()) runtime.addPollingProvider(poller);
 
     // Agents whose terminals outlived the last server (--pty-host): back in
     // the office before any browser connects.
