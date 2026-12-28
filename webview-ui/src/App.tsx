@@ -37,6 +37,7 @@ import { ConversationSearch } from './conversations/ConversationSearch.js';
 import { ConversationSidebar } from './conversations/ConversationSidebar.js';
 import { useConversationSidebar } from './conversations/useConversationSidebar.js';
 import type { WorktreesListing } from './conversations/WorktreeList.js';
+import type { ConsentChoice } from './hooks/introTourState.js';
 import { useDirectoryEditor } from './hooks/useDirectoryEditor.js';
 import { useEditorActions } from './hooks/useEditorActions.js';
 import { useEditorKeyboard } from './hooks/useEditorKeyboard.js';
@@ -155,6 +156,7 @@ function App() {
     setDiscordInvite,
     extensionVersion,
     consentRequest,
+    consentQueue,
     dismissConsentRequest,
     areaMappings,
     setAreaMappings,
@@ -362,13 +364,28 @@ function App() {
     }),
     [tutorial.status, tutorial.rejected, expectLaunch, startTutorial],
   );
+  // The other providers' asks ride along in the same tour's choices step, one
+  // box each, instead of each opening a tour of its own after this one.
+  const moreHooksAsks = useMemo(
+    () => (intro ? consentQueue.filter((r) => r.providerId !== intro.providerId) : []),
+    [intro, consentQueue],
+  );
+  const moreHooksShown = useRef(new Set<string>());
+  useEffect(() => {
+    for (const ask of moreHooksAsks) moreHooksShown.current.add(ask.providerId);
+  }, [moreHooksAsks]);
+  const handleMoreHooksChoice = useCallback((providerId: string, choice: ConsentChoice) => {
+    transport.send({ type: 'hooksConsentResponse', providerId, choice });
+  }, []);
   // Every way the tour ends closes every ask it may hold.
   const handleTourClose = useCallback(() => {
     handleIntroClose();
+    for (const providerId of moreHooksShown.current) dismissConsentRequest(providerId);
+    moreHooksShown.current.clear();
     dismissOfficeMcpAsk();
     setIntroReplayed(false);
     setIntroStartChoices(null);
-  }, [handleIntroClose, dismissOfficeMcpAsk]);
+  }, [handleIntroClose, dismissConsentRequest, dismissOfficeMcpAsk]);
 
   // One provider today: the Intro's hooks box starts from the Claude row of
   // the per-provider install state (settings/hooksStatusStore.ts).
@@ -923,6 +940,8 @@ function App() {
         <IntroDialog
           officeState={officeState}
           hooksAsk={intro}
+          moreHooksAsks={moreHooksAsks}
+          onMoreHooksChoice={handleMoreHooksChoice}
           mcpAsk={officeMcp.ask}
           onMcpChoice={officeMcp.answer}
           containerRef={containerRef}

@@ -30,6 +30,7 @@ import {
 } from '../constants.js';
 import type { ConsentChoice } from '../hooks/introTourState.js';
 import type { OfficeState } from '../office/engine/officeState.js';
+import { useHooksStatus } from '../settings/hooksStatusStore.js';
 import { useCliSignIn } from '../signIn/useCliSignIn.js';
 import { TutorialAsk } from '../tutorial/TutorialAsk.js';
 import { tutorialOffered } from '../tutorial/tutorialOffer.js';
@@ -64,6 +65,11 @@ interface IntroDialogProps {
    *  finished the Intro before the Pixel Office MCP step existed sees that
    *  step alone. */
   hooksAsk: HooksConsentRequest | null;
+  /** The other providers' pending hooks asks (Cursor, Grok): a box each beside
+   *  `hooksAsk`'s, answered with it on Continue. No verdict is awaited for
+   *  them; Settings shows how each install went. */
+  moreHooksAsks?: readonly HooksConsentRequest[];
+  onMoreHooksChoice?: (providerId: string, choice: ConsentChoice) => void;
   /** The Pixel Office MCP ask's server copy (officeMcpConsentRequest), or
    *  null when this office is not asked. Shares the consent step with hooks. */
   mcpAsk: OfficeMcpConsentRequest | null;
@@ -145,7 +151,8 @@ const CHOICE_LABELS: Record<IntroChoiceId, string> = {
  * the server can start one (its ask, one paragraph, on the same step). The
  * choices step (IntroChoices) holds one box per thing to turn on, all off to
  * start: usage bars (only where the bridge can be installed and is not yet),
- * live updates (the hooks ask) and the Pixel Office MCP (where the server
+ * live updates (the hooks ask, plus one box per other provider still asking, so
+ * a machine with Claude Code, Cursor and Grok meets one tour, not three) and the Pixel Office MCP (where the server
  * offers it and it is unanswered), each a line with its terms behind "Read
  * more". Continue sends every answer at once — `hooksConsentResponse`
  * install | never, `officeMcpConsentResponse` allow | decline, the usage
@@ -183,6 +190,8 @@ const CHOICE_LABELS: Record<IntroChoiceId, string> = {
 export function IntroDialog({
   officeState,
   hooksAsk,
+  moreHooksAsks = [],
+  onMoreHooksChoice,
   mcpAsk,
   onMcpChoice,
   containerRef,
@@ -271,10 +280,42 @@ export function IntroDialog({
   // The choices step's boxes (as `startChoices` says; kept across Back, so a
   // revision starts from them): live updates first. A returning user is
   // offered only what they have not turned on yet.
+  // The other providers' asks, kept once seen: the server sends them one after
+  // another (this may mount before the last arrives), and an answered ask
+  // leaves the queue while its box must stay for Back.
+  const [moreAsks, setMoreAsks] = useState<readonly HooksConsentRequest[]>([]);
+  const unseenAsks = hooksAsk
+    ? moreHooksAsks.filter(
+        (a) =>
+          a.providerId !== hooksAsk.providerId &&
+          !moreAsks.some((m) => m.providerId === a.providerId),
+      )
+    : [];
+  if (unseenAsks.length > 0) setMoreAsks([...moreAsks, ...unseenAsks]);
+  const hooksInstalled = useHooksStatus().installed;
+  const hooksLabel = (ask: HooksConsentRequest): string =>
+    ask.providerId !== 'claude'
+      ? ask.headline
+      : moreAsks.length > 0
+        ? `${CHOICE_LABELS.hooks} for Claude Code`
+        : CHOICE_LABELS.hooks;
   const options: IntroChoiceOption[] = [
     ...(hooksAsk
-      ? [{ id: 'hooks' as const, summary: hooksAsk.summary, disclosure: hooksAsk.disclosure }]
+      ? [
+          {
+            id: 'hooks' as const,
+            label: hooksLabel(hooksAsk),
+            summary: hooksAsk.summary,
+            disclosure: hooksAsk.disclosure,
+          },
+        ]
       : []),
+    ...moreAsks.map((ask) => ({
+      id: `hooks:${ask.providerId}` as const,
+      label: hooksLabel(ask),
+      summary: ask.summary,
+      disclosure: ask.disclosure,
+    })),
     // Not for an account with no plan limits (an API account): its bars would stay empty.
     ...(offersUsage && usageBridge && signIn.status?.planLimits !== false
       ? [
@@ -289,10 +330,21 @@ export function IntroDialog({
     ...(mcpAsk
       ? [{ id: 'mcp' as const, summary: mcpAsk.summary, disclosure: mcpAsk.disclosure }]
       : []),
-  ].map((o) => ({ ...o, label: CHOICE_LABELS[o.id] }));
-  const [choices, setChoices] = useState<Record<IntroChoiceId, boolean>>(
+  ].map((o) => ({ label: CHOICE_LABELS[o.id as keyof typeof CHOICE_LABELS], ...o }));
+  const [choicesSet, setChoices] = useState<Record<IntroChoiceId, boolean>>(
     startChoices ?? { usage: false, hooks: false, mcp: false },
   );
+  // Another provider's box starts as Claude's does: ticked outside a replay,
+  // and on a replay as its hooks stand.
+  const choices: Record<IntroChoiceId, boolean> = {
+    ...Object.fromEntries(
+      moreAsks.map((ask) => [
+        `hooks:${ask.providerId}`,
+        hooksInstalled[ask.providerId] === true || !replayed,
+      ]),
+    ),
+    ...choicesSet,
+  };
   // Continue was pressed and its answers have not all settled: the step holds.
   const [applying, setApplying] = useState(false);
   // The usage bars this tour turned on (a revision turns only those back off).
@@ -301,6 +353,9 @@ export function IntroDialog({
   const applyChoices = (): void => {
     setApplying(true);
     if (hooksAsk) onChoice(choices.hooks ? 'install' : 'never');
+    for (const ask of moreAsks) {
+      onMoreHooksChoice?.(ask.providerId, choices[`hooks:${ask.providerId}`] ? 'install' : 'never');
+    }
     if (mcpAsk) onMcpChoice(choices.mcp ? 'allow' : 'decline');
     if (options.some((o) => o.id === 'usage')) {
       if (choices.usage && !usageBridge?.installed) {
@@ -626,7 +681,7 @@ export function IntroDialog({
                   <IntroChoices
                     options={options}
                     values={choices}
-                    onToggle={(id) => setChoices((c) => ({ ...c, [id]: !c[id] }))}
+                    onToggle={(id) => setChoices((c) => ({ ...c, [id]: !choices[id] }))}
                     pending={applying}
                     warnAllOff={hooksAsk !== null}
                     onContinue={applyChoices}

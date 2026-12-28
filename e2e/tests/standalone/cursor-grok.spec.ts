@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/standalone';
 import { git, initGitRepo } from '../../helpers/git';
 import { type HookEventPayload, sendHookEvent, sessionStartStartup } from '../../helpers/hooks';
+import { advanceIntroToChoices, readIntroClosing } from '../../helpers/intro';
 import {
   expectOverlayCount,
   expectOverlayVisibleWithTexts,
@@ -211,5 +212,63 @@ test.describe('Standalone / Cursor and Grok', () => {
       removeTempDir(elsewhere);
       removeTempDir(path.dirname(worktree));
     }
+  });
+});
+
+test.describe('Standalone / Cursor and Grok in the first-run Intro', () => {
+  // Nothing answered for any provider; the mock CLI answers the sign-in check.
+  test.use({
+    seedHooksConsent: false,
+    standaloneOptions: { mockClaude: true, seedConfig: { hooksConsent: {} } },
+  });
+
+  test('one tour asks about all three providers, and each answer lands @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    await advanceIntroToChoices(dialog);
+    const box = (name: string) => dialog.getByRole('button', { name, exact: true });
+    const claude = box('Live updates for Claude Code');
+    const cursor = box('Live updates for Cursor');
+    const grok = box('Live updates for Grok');
+    // Each starts ticked, as Claude's box does on a first run.
+    for (const b of [claude, cursor, grok]) await expect(b).toHaveAttribute('aria-pressed', 'true');
+    await grok.click();
+    await expect(grok).toHaveAttribute('aria-pressed', 'false');
+    await page.screenshot({ path: test.info().outputPath('intro-three-providers.png') });
+
+    await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(dialog).toContainText("You're all set!", { timeout: 15_000 });
+    await readIntroClosing(dialog);
+    await dialog.getByRole('button', { name: /^(Let's Go|No, thanks)$/ }).click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+    const home = standalone.tmpHome;
+    const config = () =>
+      (
+        JSON.parse(fs.readFileSync(path.join(home, '.pixel-agents', 'config.json'), 'utf8')) as {
+          hooksConsent?: Record<string, string>;
+        }
+      ).hooksConsent;
+    await expect
+      .poll(config)
+      .toMatchObject({ claude: 'granted', cursor: 'granted', grok: 'declined' });
+    await expect.poll(() => fs.existsSync(path.join(home, '.cursor', 'hooks.json'))).toBe(true);
+    expect(fs.readFileSync(path.join(home, '.claude', 'settings.json'), 'utf8')).toContain(
+      'claude-hook.js',
+    );
+    expect(fs.existsSync(path.join(home, '.grok', 'hooks', 'pixel-agents.json'))).toBe(false);
+
+    // No second tour for Cursor or Grok, then or on the next open.
+    await page.waitForTimeout(1_500);
+    await expect(dialog).toBeHidden();
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.waitForTimeout(1_500);
+    await expect(dialog).toBeHidden();
   });
 });

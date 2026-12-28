@@ -19,7 +19,7 @@ You don't launch these agents from the office. Start them as you always do, and 
    ```
 
 3. In the Extensions view, open Pixel Agents' gear menu and turn off **Auto Update**, so a Marketplace release doesn't replace the fork.
-4. Open the **Pixel Agents** panel. The first-run Intro asks about **Live updates** for each agent: Claude Code, Cursor and Grok. Allow the ones you use. You can change any of them later under **Settings → Claude Code / Cursor / Grok → Instant Detection (Hooks)**.
+4. Open the **Pixel Agents** panel. The first-run Intro's choices step has one **Live updates** box per agent: Claude Code, Cursor and Grok. All three start ticked; untick the ones you don't use, then press Continue. One Intro answers all three. You can change any of them later under **Settings → Claude Code / Cursor / Grok → Instant Detection (Hooks)**.
 
 The same build also runs as the standalone browser office (`node dist/cli.js`, or `npx pixel-agents` once published), with the same hooks.
 
