@@ -50,6 +50,79 @@ export type DirectoryStoreResult =
 
 export type DirectoryRemoveResult = { ok: true } | { ok: false; reason: string };
 
+function pathApi(platform: NodeJS.Platform): typeof path.win32 {
+  return platform === 'win32' ? path.win32 : path.posix;
+}
+
+/** Strip one pair of matching quotes a copied Explorer path often keeps. */
+function stripWrappingQuotes(raw: string): string {
+  if (raw.length >= 2) {
+    const first = raw[0];
+    const last = raw[raw.length - 1];
+    if ((first === '"' && last === '"') || (first === "'" && last === "'")) {
+      return raw.slice(1, -1).trim();
+    }
+  }
+  return raw;
+}
+
+/**
+ * A path the user (or an agent) typed, made absolute without consulting
+ * `process.cwd()`. Cursor's extension host on Windows uses the install folder
+ * as cwd, so joining a relative name onto cwd looks under
+ * `...\AppData\Local\Programs\cursor\` instead of the folder that was meant.
+ *
+ * Accepted: a full path (`/home/me/project`, `C:\Users\me\project`, a UNC
+ * share) or one under `~` (`~/code/project`, `~\source\repos\project`).
+ * Cursor's `/C:/...` spelling of a Windows path is read as `C:\...`.
+ */
+export function resolveDirectoryInput(
+  raw: string,
+  platform: NodeJS.Platform = process.platform,
+  home: string = os.homedir(),
+): DirectorySaveResult {
+  const paths = pathApi(platform);
+  let typed = stripWrappingQuotes(raw.trim());
+  if (typed.length === 0) {
+    return { ok: false, reason: 'Enter a directory path.' };
+  }
+
+  if (typed === '~') {
+    typed = home;
+  } else if (typed.startsWith('~/') || typed.startsWith('~\\')) {
+    const rest = typed.slice(2);
+    typed = rest.length === 0 ? home : paths.join(home, rest);
+  }
+
+  // Cursor on Windows sometimes writes a drive path as `/C:/Users/...`.
+  if (platform === 'win32' && /^\/[a-zA-Z]:([/\\]|$)/.test(typed)) {
+    typed = typed.slice(1);
+  }
+
+  if (!isFullDirectoryPath(typed, platform)) {
+    return {
+      ok: false,
+      reason:
+        platform === 'win32'
+          ? "Enter the folder's full path, such as C:\\Users\\you\\source\\repos\\my-project or ~\\source\\repos\\my-project."
+          : "Enter the folder's full path, such as ~/code/my-project.",
+    };
+  }
+
+  return { ok: true, path: paths.resolve(typed) };
+}
+
+/** A path that names a folder on its own: POSIX absolute, or a Windows path
+ *  with a drive letter and separator, or a UNC share. A leading `/` on Windows
+ *  is the current drive's root (`/code/my-project` → `C:\code\my-project`),
+ *  which is not the folder a copied example meant. */
+function isFullDirectoryPath(typed: string, platform: NodeJS.Platform): boolean {
+  if (platform === 'win32') {
+    return /^[a-zA-Z]:[\\/]/.test(typed) || /^[\\/]{2}[^\\/]/.test(typed);
+  }
+  return typed.startsWith('/');
+}
+
 /** Expand a leading `~` to the home directory. Anything else is returned as
  *  typed (trimmed) — `~` mid-path is a legal directory name, not a shorthand. */
 export function expandTilde(raw: string): string {
@@ -67,6 +140,10 @@ export function expandTilde(raw: string): string {
  * Dedupe/compare key for a path: tilde-expanded and resolved, so `~/p`, `p` and
  * `/home/me/p/` are one Directory. Windows paths are case-folded because its
  * filesystem is; POSIX paths are not, because its filesystem isn't.
+ *
+ * Stored Directory paths are already absolute. A relative spelling still
+ * resolves against cwd here so an older config entry keeps matching itself;
+ * a newly typed path is refused by `validateDirectoryPath` before it is stored.
  */
 export function normalizeDirectoryPath(raw: string): string {
   const resolved = path.resolve(expandTilde(raw));
@@ -74,16 +151,17 @@ export function normalizeDirectoryPath(raw: string): string {
 }
 
 /**
- * Host-side validation for a typed path: it must exist and be a directory.
- * Returns the expanded absolute path, which is what gets persisted — the office
- * never has to re-expand `~` and two hosts can't disagree about what it meant.
+ * Host-side validation for a typed path: it must be a full path (or under ~),
+ * exist, and be a directory. Returns the expanded absolute path, which is what
+ * gets persisted — the office never has to re-expand `~` and two hosts can't
+ * disagree about what it meant.
  */
 export function validateDirectoryPath(raw: string): DirectorySaveResult {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) {
-    return { ok: false, reason: 'Enter a directory path.' };
+  const resolvedInput = resolveDirectoryInput(raw);
+  if (!resolvedInput.ok) {
+    return resolvedInput;
   }
-  const resolved = path.resolve(expandTilde(trimmed));
+  const resolved = resolvedInput.path;
   let stats: fs.Stats;
   try {
     stats = fs.statSync(resolved);

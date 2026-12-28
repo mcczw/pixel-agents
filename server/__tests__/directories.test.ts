@@ -11,6 +11,7 @@ import {
   handleDirectoryClientMessage,
   listDirectories,
   removeUserDirectory,
+  resolveDirectoryInput,
   saveUserDirectory,
   validateDirectoryPath,
 } from '../src/directories.js';
@@ -83,6 +84,67 @@ describe('directories', () => {
 
     it('rejects an empty path', () => {
       expect(validateDirectoryPath('   ').ok).toBe(false);
+    });
+
+    it('asks for a full path when the typed path is relative', () => {
+      const result = validateDirectoryPath('ReportBuilder');
+      expect(result.ok).toBe(false);
+      expect(result.ok === false && result.reason).toMatch(/full path/);
+      expect(result.ok === false && result.reason).not.toContain(process.cwd());
+    });
+  });
+
+  describe('resolveDirectoryInput', () => {
+    const winHome = 'C:\\Users\\me';
+
+    it('keeps a Windows absolute path as that folder', () => {
+      expect(
+        resolveDirectoryInput('C:\\Users\\me\\source\\repos\\ReportBuilder', 'win32', winHome),
+      ).toEqual({ ok: true, path: 'C:\\Users\\me\\source\\repos\\ReportBuilder' });
+      expect(
+        resolveDirectoryInput('C:/Users/me/source/repos/ReportBuilder', 'win32', winHome),
+      ).toEqual({ ok: true, path: 'C:\\Users\\me\\source\\repos\\ReportBuilder' });
+    });
+
+    it('expands ~ and ~\\ against the home folder on Windows', () => {
+      expect(resolveDirectoryInput('~\\source\\repos\\ReportBuilder', 'win32', winHome)).toEqual({
+        ok: true,
+        path: 'C:\\Users\\me\\source\\repos\\ReportBuilder',
+      });
+      expect(resolveDirectoryInput('~/source/repos/ReportBuilder', 'win32', winHome)).toEqual({
+        ok: true,
+        path: 'C:\\Users\\me\\source\\repos\\ReportBuilder',
+      });
+    });
+
+    it("reads Cursor's /C:/ Windows spelling as a drive path", () => {
+      expect(
+        resolveDirectoryInput('/C:/Users/me/source/repos/ReportBuilder', 'win32', winHome),
+      ).toEqual({ ok: true, path: 'C:\\Users\\me\\source\\repos\\ReportBuilder' });
+    });
+
+    it('refuses a bare folder name on Windows, so it is not looked up under the editor install folder', () => {
+      const result = resolveDirectoryInput('ReportBuilder', 'win32', winHome);
+      expect(result.ok).toBe(false);
+      expect(result.ok === false && result.reason).toMatch(/full path/);
+      expect(result.ok === false && result.reason).not.toMatch(/Programs\\cursor/i);
+    });
+
+    it('refuses a Windows path that starts with / and has no drive letter', () => {
+      const result = resolveDirectoryInput('/code/my-project', 'win32', winHome);
+      expect(result.ok).toBe(false);
+      expect(result.ok === false && result.reason).toMatch(/full path/);
+    });
+
+    it('accepts a POSIX absolute path and a ~ path', () => {
+      expect(resolveDirectoryInput('/home/me/code/my-project', 'linux', '/home/me')).toEqual({
+        ok: true,
+        path: '/home/me/code/my-project',
+      });
+      expect(resolveDirectoryInput('~/code/my-project', 'linux', '/home/me')).toEqual({
+        ok: true,
+        path: '/home/me/code/my-project',
+      });
     });
   });
 
