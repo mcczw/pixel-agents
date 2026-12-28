@@ -169,6 +169,9 @@ export interface PixelAgentsConfig {
    *  the consent, so an agent has the same tools whichever surface launched it.
    *  Kept when the MCP is turned off and on. */
   officeMcpTools?: ToolSettings;
+  /** The tools the Intro's "which tools do you use?" step recorded, by
+   *  provider id. Absent = never asked (an office from before the step). */
+  introTools?: Record<string, boolean>;
 }
 
 /** A recorded Pixel Office MCP answer (absent = unanswered). */
@@ -469,6 +472,7 @@ export function readConfig(): PixelAgentsConfig {
         : {}),
       ...officeMcpToolsOf(parsed as Record<string, unknown>),
       ...hostDirectoryDefaultsOf(parsed.hostDirectoryDefaults),
+      ...introToolsOf(parsed.introTools),
     };
   } catch (err) {
     console.error('[Pixel Agents] Failed to read config file:', err);
@@ -588,6 +592,28 @@ export function setOfficeMcpConsent(answer: OfficeMcpConsentAnswer | 'unanswered
   if (answer === 'unanswered') delete cfg.officeMcpConsent;
   else cfg.officeMcpConsent = answer;
   return writeConfig(cfg);
+}
+
+/** The tools the Intro recorded, or undefined when it never asked. */
+export function getIntroTools(): Record<string, boolean> | undefined {
+  return readConfig().introTools;
+}
+
+/** Record the Intro's tool picks. Returns whether the record now says so. */
+export function setIntroTools(tools: Record<string, boolean>): boolean {
+  const cfg = readConfig();
+  cfg.introTools = { ...tools };
+  return writeConfig(cfg);
+}
+
+/** A stored `introTools`, keeping only its boolean entries; nothing for any other shape. */
+function introToolsOf(raw: unknown): { introTools?: Record<string, boolean> } {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
+  const tools: Record<string, boolean> = {};
+  for (const [id, picked] of Object.entries(raw)) {
+    if (typeof picked === 'boolean') tools[id] = picked;
+  }
+  return { introTools: tools };
 }
 
 /** The Pixel Office MCP's tool settings (nothing stored = every group full). */

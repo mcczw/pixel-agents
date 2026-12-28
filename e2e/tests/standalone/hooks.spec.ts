@@ -19,6 +19,7 @@ import {
   chooseInIntro,
   finishIntro,
   introChoice,
+  pickTools,
   readIntro,
 } from '../../helpers/intro';
 import { expectContextGauge, expectOverlayCount, expectOverlayVisible } from '../../helpers/office';
@@ -465,8 +466,11 @@ test.describe('Standalone / a returning user with the usage bars on', () => {
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
-    expect(await readIntro(dialog)).toContain("Hi again! We've added some new features");
+    // A returning user is not welcomed again: the tour opens on the tools step.
+    expect(await readIntro(dialog)).toContain('Which tools do you use?');
     await expect(dialog).not.toContainText('Welcome to Pixel Agents!');
+    await pickTools(dialog, ['Claude Code']);
+    await expect(dialog).toContainText('You can change any of these later in Settings.');
     await expect(introChoice(dialog, 'hooks')).toBeVisible();
     await expect(introChoice(dialog, 'mcp')).toBeVisible();
     await expect(introChoice(dialog, 'usage')).toHaveCount(0);

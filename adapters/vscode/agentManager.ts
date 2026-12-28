@@ -137,6 +137,12 @@ export async function launchNewTerminal(
   // This ensures the terminal starts in a predictable location that matches the project
   // dir hash Claude Code will use for JSONL transcript files.
   const cwd = launchCwd || directory?.path || folders?.[0]?.uri.fsPath || os.homedir();
+  // Never open a terminal only for its shell to say `claude` isn't recognized.
+  if (claudeProvider.isCliInstalled?.() === false) {
+    throw new Error(
+      `${claudeProvider.displayName} isn't installed on this machine (its command isn't on PATH).`,
+    );
+  }
   const isMultiRoot = !!(folders && folders.length > 1);
   const idx = nextTerminalIndexRef.current++;
   const terminal = vscode.window.createTerminal({

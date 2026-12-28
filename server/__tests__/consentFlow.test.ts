@@ -114,6 +114,7 @@ describe('clientMessageHandler: hooks consent flow', () => {
         summary: CONSENT_SUMMARY,
         disclosure: CONSENT_DISCLOSURE,
         cliInstalled: expect.any(Boolean),
+        detected: expect.any(Boolean),
       });
       // After the truthful install state, never before: the webview treats
       // hooksStatus installed=true as "the ask is moot", so a request sent
@@ -238,6 +239,7 @@ describe('clientMessageHandler: hooks consent flow', () => {
         summary: CONSENT_SUMMARY,
         disclosure: CONSENT_DISCLOSURE,
         cliInstalled: expect.any(Boolean),
+        detected: expect.any(Boolean),
       });
       expect(getHooksConsent('claude')).toBe('granted');
       expect(fs.readFileSync(path.join(tempHome, '.claude', 'settings.json'), 'utf8')).toBe(

@@ -89,14 +89,54 @@ export async function backInIntro(dialog: Locator, target: Locator): Promise<voi
   await expect(target).toBeVisible();
 }
 
+const TOOL_IDS: Record<string, string> = {
+  'Claude Code': 'claude',
+  Cursor: 'cursor',
+  Grok: 'grok',
+};
+
+/**
+ * On the tools step (if it is up: its menu), tick exactly `tools` and press
+ * Continue, then read on to the next step's menu.
+ */
+export async function pickTools(dialog: Locator, tools: readonly string[]): Promise<void> {
+  // A consent spec that already answered Cursor and Grok is asked about
+  // Claude alone, so only the cards the step actually shows are driven.
+  const shown: Array<[string, string]> = [];
+  for (const entry of Object.entries(TOOL_IDS)) {
+    if (await dialog.getByTestId(`intro-tool-${entry[1]}`).isVisible()) shown.push(entry);
+  }
+  if (shown.length === 0) return;
+  for (const [label, id] of shown) {
+    const box = dialog
+      .getByTestId(`intro-tool-${id}`)
+      .getByRole('button', { name: label, exact: true });
+    const want = String(tools.includes(label));
+    if ((await box.getAttribute('aria-pressed')) !== want) await box.click();
+    await expect(box).toHaveAttribute('aria-pressed', want);
+  }
+  for (const label of tools) {
+    const id = TOOL_IDS[label];
+    if (id) await expect(dialog.getByTestId(`intro-tool-${id}`)).toBeVisible();
+  }
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await readIntro(dialog);
+}
+
 /**
  * Walk the Intro from its opening step to the choices step's menu, past the
- * get-Claude-Code step when the server found no CLI (so it may or
- * may not come).
+ * tools step (Claude Code ticked alone) and the get-Claude-Code step when
+ * Claude Code was picked and the server found no CLI (so it may or may not come).
  */
-export async function advanceIntroToChoices(dialog: Locator): Promise<void> {
-  await expect(dialog).toContainText('Welcome to Pixel Agents!');
-  await readIntro(dialog);
+export async function advanceIntroToChoices(
+  dialog: Locator,
+  { welcomed = false }: { welcomed?: boolean } = {},
+): Promise<void> {
+  if (!welcomed) {
+    await expect(dialog).toContainText('Welcome to Pixel Agents!');
+    await readIntro(dialog);
+    await pickTools(dialog, ['Claude Code']);
+  }
   const choices = dialog.getByText('Pick what to turn on');
   if (!(await choices.isVisible())) {
     // The install step: its command, then on.

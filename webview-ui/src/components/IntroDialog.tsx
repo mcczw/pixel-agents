@@ -51,6 +51,7 @@ import {
 import { IntroDiscordOption, IntroOption, IntroOptions, IntroPanel } from './IntroOptions.js';
 import { IntroBelowSlot, IntroOptionsSlot } from './introOptionsSlot.js';
 import { IntroSignIn } from './IntroSignIn.js';
+import { IntroTools } from './IntroTools.js';
 import { Button } from './ui/Button.js';
 import { PixelIcon } from './ui/PixelIcon.js';
 import { useIntroCamera } from './useIntroCamera.js';
@@ -70,6 +71,8 @@ interface IntroDialogProps {
    *  them; Settings shows how each install went. */
   moreHooksAsks?: readonly HooksConsentRequest[];
   onMoreHooksChoice?: (providerId: string, choice: ConsentChoice) => void;
+  /** The tools step's Continue: which tools the user picked, by provider id. */
+  onToolsPicked?: (tools: Record<string, boolean>) => void;
   /** The Pixel Office MCP ask's server copy (officeMcpConsentRequest), or
    *  null when this office is not asked. Shares the consent step with hooks. */
   mcpAsk: OfficeMcpConsentRequest | null;
@@ -140,6 +143,13 @@ const CHOICE_LABELS: Record<IntroChoiceId, string> = {
   mcp: 'Pixel Office MCP',
 };
 
+/** Each tool's name on the tools step, by provider id. */
+const TOOL_LABELS: Record<string, string> = {
+  claude: 'Claude Code',
+  cursor: 'Cursor',
+  grok: 'Grok',
+};
+
 /**
  * The Intro: the first-run tour the greeter character "speaks",
  * shared by both surfaces (the VS Code webview and the standalone browser
@@ -192,6 +202,7 @@ export function IntroDialog({
   hooksAsk,
   moreHooksAsks = [],
   onMoreHooksChoice,
+  onToolsPicked,
   mcpAsk,
   onMcpChoice,
   containerRef,
@@ -220,7 +231,10 @@ export function IntroDialog({
   const [returning] = useState(
     () => !replayed && (hooksAsk === null || hooksAsk.returning === true),
   );
-  const [chosenStep, setStep] = useState<StepId>(hooksAsk && !returning ? 'welcome' : 'choices');
+  // A hooks ask opens the tour: the welcome for a new office, and the tools
+  // step for someone returning (the welcome is not in their steps, so the
+  // tour falls forward to it). Without a hooks ask the choices are the first step.
+  const [chosenStep, setStep] = useState<StepId>(hooksAsk ? 'welcome' : 'choices');
 
   // The usage bridge's install state (usageBridgeStatus), undefined until the
   // server says — and forever on a host that has none. Decides whether the
@@ -261,25 +275,6 @@ export function IntroDialog({
   useEffect(() => {
     if (hooksAsk || offersUsage) checkSignIn();
   }, [hooksAsk, offersUsage, checkSignIn]);
-  // Signed out for certain: a CLI that is there and reports no login. A missing
-  // CLI has nothing to sign in (the install step covers it, and asks again).
-  const signedOut =
-    hooksAsk !== null && signIn.status?.signedIn === false && !signIn.status.cliMissing;
-  // Continue was pressed on the install step and its fresh answer has not come.
-  const [leavingInstall, setLeavingInstall] = useState(false);
-  // Latched in the very render `signedOut` turns true, and kept.
-  const [signInLatched, setSignInLatched] = useState(false);
-  if (signedOut && !signInLatched) setSignInLatched(true);
-  const steps = introSteps({
-    hooksAsk: hooksAsk !== null,
-    cliInstalled: hooksAsk?.cliInstalled === true,
-    signInShown: signedOut || signInLatched,
-    returning,
-  });
-
-  // The choices step's boxes (as `startChoices` says; kept across Back, so a
-  // revision starts from them): live updates first. A returning user is
-  // offered only what they have not turned on yet.
   // The other providers' asks, kept once seen: the server sends them one after
   // another (this may mount before the last arrives), and an answered ask
   // leaves the queue while its box must stay for Back.
@@ -292,6 +287,42 @@ export function IntroDialog({
       )
     : [];
   if (unseenAsks.length > 0) setMoreAsks([...moreAsks, ...unseenAsks]);
+  // The tools step: every provider still asking, Claude Code's ask first.
+  const toolAsks = hooksAsk ? [hooksAsk, ...moreAsks] : [];
+  // Ticked where the server found the tool, until the user changes a card.
+  const [toolPicksSet, setToolPicks] = useState<Record<string, boolean>>({});
+  const toolPicks: Record<string, boolean> = {
+    ...Object.fromEntries(toolAsks.map((ask) => [ask.providerId, ask.detected === true])),
+    ...toolPicksSet,
+  };
+  // Claude Code's setup (getting it, signing in) only where it was picked. With
+  // no Claude Code ask (answered in an earlier Intro) the tour is as before:
+  // its usage bars and the Pixel Office MCP are still offered.
+  const claudeAsk = toolAsks.find((ask) => ask.providerId === 'claude');
+  const claudePicked = claudeAsk ? toolPicks.claude === true : true;
+  // Signed out for certain: a CLI that is there and reports no login. A missing
+  // CLI has nothing to sign in (the install step covers it, and asks again).
+  const signedOut =
+    claudePicked &&
+    hooksAsk !== null &&
+    signIn.status?.signedIn === false &&
+    !signIn.status.cliMissing;
+  // Continue was pressed on the install step and its fresh answer has not come.
+  const [leavingInstall, setLeavingInstall] = useState(false);
+  // Latched in the very render `signedOut` turns true, and kept.
+  const [signInLatched, setSignInLatched] = useState(false);
+  if (signedOut && !signInLatched) setSignInLatched(true);
+  const steps = introSteps({
+    hooksAsk: hooksAsk !== null,
+    cliInstalled: hooksAsk?.cliInstalled === true,
+    signInShown: signedOut || signInLatched,
+    returning,
+    claudePicked,
+  });
+
+  // The choices step's boxes (as `startChoices` says; kept across Back, so a
+  // revision starts from them): live updates first. A returning user is
+  // offered only what they have not turned on yet.
   const hooksInstalled = useHooksStatus().installed;
   const hooksLabel = (ask: HooksConsentRequest): string =>
     ask.providerId !== 'claude'
@@ -299,8 +330,11 @@ export function IntroDialog({
       : moreAsks.length > 0
         ? `${CHOICE_LABELS.hooks} for Claude Code`
         : CHOICE_LABELS.hooks;
+  // Only the picked tools' live updates; Claude Code's usage bars and the
+  // Pixel Office MCP (which serves the Claude Code agents it launches) only
+  // where Claude Code was picked.
   const options: IntroChoiceOption[] = [
-    ...(hooksAsk
+    ...(hooksAsk && toolPicks[hooksAsk.providerId] !== false
       ? [
           {
             id: 'hooks' as const,
@@ -310,14 +344,16 @@ export function IntroDialog({
           },
         ]
       : []),
-    ...moreAsks.map((ask) => ({
-      id: `hooks:${ask.providerId}` as const,
-      label: hooksLabel(ask),
-      summary: ask.summary,
-      disclosure: ask.disclosure,
-    })),
+    ...moreAsks
+      .filter((ask) => toolPicks[ask.providerId] !== false)
+      .map((ask) => ({
+        id: `hooks:${ask.providerId}` as const,
+        label: hooksLabel(ask),
+        summary: ask.summary,
+        disclosure: ask.disclosure,
+      })),
     // Not for an account with no plan limits (an API account): its bars would stay empty.
-    ...(offersUsage && usageBridge && signIn.status?.planLimits !== false
+    ...(claudePicked && offersUsage && usageBridge && signIn.status?.planLimits !== false
       ? [
           {
             id: 'usage' as const,
@@ -327,7 +363,7 @@ export function IntroDialog({
           },
         ]
       : []),
-    ...(mcpAsk
+    ...(claudePicked && mcpAsk
       ? [{ id: 'mcp' as const, summary: mcpAsk.summary, disclosure: mcpAsk.disclosure }]
       : []),
   ].map((o) => ({ label: CHOICE_LABELS[o.id as keyof typeof CHOICE_LABELS], ...o }));
@@ -352,11 +388,20 @@ export function IntroDialog({
   const usageByTour = useRef(startChoices?.usage === true);
   const applyChoices = (): void => {
     setApplying(true);
-    if (hooksAsk) onChoice(choices.hooks ? 'install' : 'never');
-    for (const ask of moreAsks) {
-      onMoreHooksChoice?.(ask.providerId, choices[`hooks:${ask.providerId}`] ? 'install' : 'never');
+    // A tool not picked is answered "never": its hooks stay unwritten, and
+    // Settings can turn them on later.
+    if (hooksAsk) {
+      onChoice(toolPicks[hooksAsk.providerId] !== false && choices.hooks ? 'install' : 'never');
     }
-    if (mcpAsk) onMcpChoice(choices.mcp ? 'allow' : 'decline');
+    for (const ask of moreAsks) {
+      onMoreHooksChoice?.(
+        ask.providerId,
+        toolPicks[ask.providerId] !== false && choices[`hooks:${ask.providerId}`]
+          ? 'install'
+          : 'never',
+      );
+    }
+    if (mcpAsk) onMcpChoice(claudePicked && choices.mcp ? 'allow' : 'decline');
     if (options.some((o) => o.id === 'usage')) {
       if (choices.usage && !usageBridge?.installed) {
         usageByTour.current = true;
@@ -379,7 +424,9 @@ export function IntroDialog({
   // first answer, and a fresh one after the install step (the CLI may be
   // there now). The answer decides whether the sign-in step comes first.
   const awaitingSignIn =
-    hooksAsk !== null && (signIn.status === undefined || signIn.pending || leavingInstall);
+    claudePicked &&
+    hooksAsk !== null &&
+    (signIn.status === undefined || signIn.pending || leavingInstall);
   const leaveInstallStep = (): void => {
     setLeavingInstall(true);
     signIn.check();
@@ -642,6 +689,24 @@ export function IntroDialog({
           <IntroBelowSlot value={belowSlot}>
             <IntroOptionsSlot value={optionsSlot}>
               <div className="intro-menu" style={{ gap: INTRO_DIALOG_MENU_GAP_PX }}>
+                {step === 'tools' && (
+                  <IntroTools
+                    options={toolAsks.map((ask) => ({
+                      providerId: ask.providerId,
+                      label: TOOL_LABELS[ask.providerId] ?? ask.headline,
+                      detected: ask.detected === true,
+                    }))}
+                    picked={toolPicks}
+                    onToggle={(providerId) =>
+                      setToolPicks((p) => ({ ...p, [providerId]: toolPicks[providerId] !== true }))
+                    }
+                    onContinue={() => {
+                      onToolsPicked?.(toolPicks);
+                      forward();
+                    }}
+                  />
+                )}
+
                 {step === 'claudeCode' && (
                   <>
                     <IntroPanel>
@@ -683,7 +748,7 @@ export function IntroDialog({
                     values={choices}
                     onToggle={(id) => setChoices((c) => ({ ...c, [id]: !choices[id] }))}
                     pending={applying}
-                    warnAllOff={hooksAsk !== null}
+                    warnAllOff={hooksAsk !== null && options.length > 0}
                     onContinue={applyChoices}
                   />
                 )}

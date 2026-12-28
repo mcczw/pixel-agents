@@ -109,11 +109,13 @@ export function introCameraTarget(frame: IntroCameraFrame): { x: number; y: numb
 }
 
 /** The Intro's steps, in the order the tour walks them. */
-export type StepId = 'welcome' | 'claudeCode' | 'signIn' | 'choices' | 'closing';
+export type StepId = 'welcome' | 'tools' | 'claudeCode' | 'signIn' | 'choices' | 'closing';
 
 /**
- * The tour's steps. With a hooks ask: the welcome, getting Claude Code (only
- * when the server found no CLI), the sign-in (once it has been shown: a CLI
+ * The tour's steps. With a hooks ask: the welcome, which tools the user has
+ * (`tools`: the ones found on this machine start ticked), then setup for the
+ * tools picked alone: getting Claude Code (only when Claude Code is picked
+ * and the server found no CLI), the sign-in (once it has been shown: a CLI
  * that reports no login), the choices and the closing step. Someone who has
  * used the office before (`returning`) is not welcomed again: the tour opens
  * on the first step that asks them something. Without a hooks ask (their
@@ -125,12 +127,15 @@ export function introSteps(facts: {
   cliInstalled: boolean;
   signInShown: boolean;
   returning: boolean;
+  /** Claude Code was picked on the tools step. */
+  claudePicked: boolean;
 }): StepId[] {
   return facts.hooksAsk
     ? [
         ...(facts.returning ? [] : (['welcome'] as const)),
-        ...(facts.cliInstalled ? [] : (['claudeCode'] as const)),
-        ...(facts.signInShown ? (['signIn'] as const) : []),
+        'tools',
+        ...(facts.claudePicked && !facts.cliInstalled ? (['claudeCode'] as const) : []),
+        ...(facts.claudePicked && facts.signInShown ? (['signIn'] as const) : []),
         'choices',
         'closing',
       ]
@@ -164,6 +169,8 @@ export function stepTitle(step: StepId, installFailed: boolean): string {
   switch (step) {
     case 'welcome':
       return 'Welcome to Pixel Agents!';
+    case 'tools':
+      return 'Which tools do you use?';
     case 'claudeCode':
       return 'First, get Claude Code';
     case 'signIn':
@@ -214,15 +221,26 @@ export function stepLines(
       "They type at their desks while they work, wander off when they're done, and speak up when they need you.",
     ];
   }
+  if (step === 'tools') {
+    return [
+      ...hello,
+      'Which tools do you use? I ticked the ones I found on this computer.',
+      "I'll only set up the ones you pick. You can change this later in Settings.",
+    ];
+  }
   if (step === 'claudeCode') {
     return [
       ...hello,
-      "We currently only support Claude Code, and I couldn't find it installed on this computer. Install it with this command, then press Continue.",
+      "You picked Claude Code, but I couldn't find it installed on this computer. Install it with this command, then press Continue.",
     ];
   }
   if (step === 'choices') {
     if (!facts.returning) {
-      return ['Pick what to turn on. You can change any of these later in Settings.'];
+      return [
+        facts.choiceCount === 0
+          ? 'Nothing to set up for the tools you picked. Press Continue to go on.'
+          : 'Pick what to turn on. You can change any of these later in Settings.',
+      ];
     }
     const one = facts.choiceCount === 1;
     return [

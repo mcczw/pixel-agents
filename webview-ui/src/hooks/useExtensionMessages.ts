@@ -917,6 +917,9 @@ export function useExtensionMessages(
             disclosure: msg.disclosure as string,
             // An older server never says: assume installed (no extra step).
             cliInstalled: msg.cliInstalled !== false,
+            // The tools step pre-ticks what the server found. An older server
+            // never says, and the card stays unticked.
+            ...(typeof msg.detected === 'boolean' ? { detected: msg.detected } : {}),
             // Someone who has used the office before: greeted again, not welcomed.
             ...(msg.returning === true ? { returning: true } : {}),
           };

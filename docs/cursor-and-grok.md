@@ -9,7 +9,7 @@ This fork shows Cursor and Grok agents in the same office as Claude Code. Each a
 
 Start these agents as you always do, and they appear on their own through report-only hooks. The office's **+** launches Claude Code only; a free PC opens a terminal to start `cursor-agent` or `grok` in.
 
-Installing the extension (**Pixel Agents (MCC)**, `mcc.pixel-agents`), turning on live updates in the Intro, launching, the Windows notes and rolling the hooks back are in the [README's Getting started in Cursor](../README.md#getting-started-in-cursor). This page is the reference behind it. The same build also runs as the standalone browser office (`node dist/cli.js`), with the same hooks.
+Installing the extension (**Pixel Agents (MCC)**, `mcc.pixel-agents`), picking your tools and turning on live updates in the Intro, launching, the Windows notes and rolling the hooks back are in the [README's Getting started in Cursor](../README.md#getting-started-in-cursor). This page is the reference behind it. The same build also runs as the standalone browser office (`node dist/cli.js`), with the same hooks.
 
 ## What gets installed
 

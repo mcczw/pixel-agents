@@ -1,5 +1,5 @@
 import { expect, test } from '../../fixtures/standalone';
-import { advanceIntroToChoices, readIntro } from '../../helpers/intro';
+import { advanceIntroToChoices, pickTools, readIntro } from '../../helpers/intro';
 
 /**
  * The Intro's sign-in step (webview-ui/src/components/IntroSignIn.tsx): a
@@ -23,7 +23,9 @@ test.describe('Standalone / sign-in', () => {
     await expect(dialog).toBeVisible({ timeout: 30_000 });
     await expect(dialog).toContainText('Welcome to Pixel Agents!');
 
-    // The sign-in step, not the choices.
+    // Past the tools step (Claude Code ticked), the sign-in step, not the choices.
+    await readIntro(dialog);
+    await pickTools(dialog, ['Claude Code']);
     expect(await readIntro(dialog)).toContain("isn't signed in to Claude Code");
     await expect(dialog.getByTestId('intro-sign-in')).toBeVisible();
     await expect(dialog.getByText('Pick what to turn on')).toHaveCount(0);
@@ -59,6 +61,7 @@ test.describe('Standalone / sign-in', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
     await readIntro(dialog);
+    await pickTools(dialog, ['Claude Code']);
     await dialog.getByRole('button', { name: 'Sign In' }).click();
     await dialog.getByLabel('Sign-in code').fill('mock-code');
     await dialog.getByRole('button', { name: 'Finish' }).click();

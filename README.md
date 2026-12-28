@@ -70,10 +70,10 @@ Pixel Agents turns your AI coding agents into animated pixel-art characters work
 
 ### 2. Turn on live updates in the Intro
 
-Open the **Pixel Agents** panel (command palette: **Pixel Agents: Show Panel**). The first-run Intro walks you to a choices step with one **Live updates** box per agent: **Claude Code**, **Cursor** and **Grok**. Keep **Cursor** ticked, keep **Grok** ticked if you use `grok`, untick what you don't use, and press **Continue**. That installs the hooks the office listens to ([what gets installed](docs/cursor-and-grok.md#what-gets-installed)).
+Open the **Pixel Agents** panel (command palette: **Pixel Agents: Show Panel**). The first-run Intro asks **Which tools do you use?** with a card each for **Claude Code**, **Cursor** and **Grok**, ticked where it found the tool on this computer (the Cursor app counts). Tick the ones you use and press **Continue**. The Intro then sets up only those: Claude Code's install and sign-in steps, its usage bars and the Pixel Office MCP appear only when Claude Code is ticked, and the next step offers **Live updates** for each ticked tool. Leave them ticked and press **Continue**. That installs the hooks the office listens to ([what gets installed](docs/cursor-and-grok.md#what-gets-installed)).
 
-- Without Claude Code on the machine, the Intro first offers a "get Claude Code" step. You don't need it: press Continue.
-- Change any of them later under **Settings → Cursor / Grok / Claude Code → Instant Detection (Hooks)**, or replay the tour from **Settings → Help → Replay the Intro**.
+- A tool you leave unticked gets no hooks. Turn its **Live updates** on later under **Settings → Cursor / Grok / Claude Code → Instant Detection (Hooks)**, or replay the tour from **Settings → Help → Replay the Intro**.
+- At the end, the greeter offers a tour. With Claude Code ticked and installed, the greeter becomes a Claude Code agent that shows you around. Otherwise the tour is a checklist of first steps that tick themselves off as you do them, and nothing is launched.
 
 **The hooks only report; they can't block, approve or deny anything.** Only events that report what already happened are installed. Prompts, replies, file contents and tool output never leave the hook: only tool names, file paths and commands reach the office, which listens on `127.0.0.1` only.
 

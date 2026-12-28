@@ -94,7 +94,7 @@ export function TutorialAsk({
                 onStart();
               }}
             >
-              {starting ? 'Taking a Seat...' : 'Yes, please!'}
+              {starting ? (status.selfGuided ? 'Starting...' : 'Taking a Seat...') : 'Yes, please!'}
             </IntroOption>
             <IntroOption disabled={starting} onClick={onDecline}>
               No, thanks
