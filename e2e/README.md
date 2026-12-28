@@ -195,7 +195,7 @@ This section is auto-generated. Do not edit between the markers; CI fails on dri
 - `e2e/claude/hooks-on/basic.spec.ts:125` — external Claude session adopted via hook confirmation lifecycle (Hooks ON / spawn paths)
 - `e2e/claude/hooks-on/worktrees.spec.ts:90` — a git workspace folder launches into a Worktree; closing its terminal in VS Code removes it (Worktrees (multi-root))
 - `e2e/claude/hooks-on/worktrees.spec.ts:141` — a Worktree left with changes asks in the office; Commit to branch keeps them on the branch (Worktrees (multi-root))
-- `e2e/cursor-grok/vscode.spec.ts:123` — cursor-agent and grok link to their terminals, a Cursor chat shows without one, and grok fires one character (Cursor and Grok in VS Code)
+- `e2e/cursor-grok/vscode.spec.ts:127` — cursor-agent and grok link to their terminals, a Cursor chat shows without one, and grok fires one character (Cursor and Grok in VS Code)
 
 ### `@area:lifecycle` (22 tests)
 
