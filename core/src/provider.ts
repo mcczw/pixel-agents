@@ -294,9 +294,10 @@ export interface HookProvider {
    *  and a session is adopted from any of its events (a restart or a missed
    *  SessionStart must not leave it unseen). */
   readonly hooksOnly?: boolean;
-  /** Only a session started from a terminal is adopted (Cursor: the same
-   *  hooks fire for the desktop app's chats, which are not shown). */
-  readonly terminalSessionsOnly?: boolean;
+  /** The name shown for a session started from a terminal, where the same
+   *  hooks also fire for a desktop app (Cursor: `Cursor CLI` for cursor-agent,
+   *  `displayName` for the app's chats). Undefined = `displayName` for all. */
+  readonly terminalDisplayName?: string;
 
   /** Install hook scripts that POST to our server. */
   installHooks(serverUrl: string, authToken: string): Promise<void>;
@@ -505,6 +506,37 @@ export interface HookProvider {
   /** Optional reference to a TeamProvider. When set, the hook handler registers team-aware
    *  branches (subagent routing, teammate discovery, permission forwarding, etc.). */
   readonly team?: TeamProvider;
+}
+
+// ── Polling Provider (agents reached through an API) ──────────
+
+/** One session's news from a poll: what a hook would have said. */
+export interface PolledSessionEvent {
+  sessionId: string;
+  event: AgentEvent;
+  /** Where the session runs, when the API says (a cloud agent: its repo). */
+  where?: SessionWhereabouts;
+}
+
+/**
+ * Agents with no hooks on this machine, read from an API on a timer (Cursor
+ * Cloud Agents: `GET /v1/agents`, or one SSE stream per running agent). The
+ * runtime routes what `poll` returns exactly like a hooks-only provider's
+ * events (AgentRuntime.addPollingProvider): same adoption, same office.
+ */
+export interface PollingProvider {
+  readonly kind: 'polling';
+  readonly id: string;
+  readonly displayName: string;
+  /** Same contract as HookProvider.protocolVersion. */
+  readonly protocolVersion: number;
+  /** Time between polls. */
+  readonly intervalMs: number;
+  /** What changed since the last poll, oldest first. Rejecting skips this
+   *  round; the next one runs on schedule. */
+  poll(): Promise<PolledSessionEvent[]>;
+  formatToolStatus(toolName: string, input?: unknown): string;
+  readonly readingTools: ReadonlySet<string>;
 }
 
 // TODO(provider type taxonomy): FileProvider (polling-only CLIs) and StreamProvider

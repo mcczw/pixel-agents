@@ -1,4 +1,4 @@
-/** Cursor CLI (`cursor-agent`) provider constants. */
+/** Cursor provider constants: the hooks Cursor chats and `cursor-agent` both run. */
 
 /** The hook script, as esbuild names it in dist/hooks/ and as it is installed. */
 export const CURSOR_HOOK_SCRIPT_NAME = 'cursor-hook.js';

@@ -124,9 +124,9 @@ describe('grokProvider.normalizeHookEvent', () => {
 });
 
 describe('grokProvider', () => {
-  it('is hooks-only with its own script, desktop filter off', () => {
+  it('is hooks-only with its own script, one label for every session', () => {
     expect(grokProvider.hooksOnly).toBe(true);
-    expect(grokProvider.terminalSessionsOnly).toBeFalsy();
+    expect(grokProvider.terminalDisplayName).toBeUndefined();
     expect(grokProvider.hookScriptName).toBe('grok-hook.js');
   });
 

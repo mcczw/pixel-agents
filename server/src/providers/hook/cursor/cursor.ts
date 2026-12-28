@@ -1,6 +1,8 @@
 /**
- * The Cursor CLI (`cursor-agent`) provider: hooks-only, from
- * ~/.cursor/hooks.json. Cursor's payloads are snake_case and name the
+ * The Cursor provider: the desktop app's chats and the CLI (`cursor-agent`),
+ * which both run the user hooks in ~/.cursor/hooks.json. Hooks-only. A
+ * session from a terminal is labelled `Cursor CLI`, the rest `Cursor`.
+ * Cursor's payloads are snake_case and name the
  * conversation (`conversation_id`), its workspace roots and the hook event;
  * the hook script adds the canonical `session_id` / `hook_event_name` and the
  * process it ran under (shared/hookPayload.ts).
@@ -114,13 +116,13 @@ const CURSOR_TOOL_NAMES = [
 export const cursorProvider: HookProvider = {
   kind: 'hook',
   id: 'cursor',
-  displayName: 'Cursor CLI',
+  displayName: 'Cursor',
   protocolVersion: 1,
 
   normalizeHookEvent,
   hookScriptName: CURSOR_HOOK_SCRIPT_NAME,
   hooksOnly: true,
-  terminalSessionsOnly: true,
+  terminalDisplayName: 'Cursor CLI',
 
   installHooks: async () => installerInstallHooks(),
   uninstallHooks: async () => installerUninstallHooks(),

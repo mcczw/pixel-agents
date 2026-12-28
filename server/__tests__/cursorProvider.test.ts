@@ -120,9 +120,10 @@ describe('cursorProvider.normalizeHookEvent', () => {
 });
 
 describe('cursorProvider', () => {
-  it('is hooks-only, terminal sessions only, with its own script', () => {
+  it('is hooks-only with its own script; terminal sessions are labelled Cursor CLI', () => {
     expect(cursorProvider.hooksOnly).toBe(true);
-    expect(cursorProvider.terminalSessionsOnly).toBe(true);
+    expect(cursorProvider.displayName).toBe('Cursor');
+    expect(cursorProvider.terminalDisplayName).toBe('Cursor CLI');
     expect(cursorProvider.hookScriptName).toBe('cursor-hook.js');
     expect(cursorProvider.subagentToolNames.size).toBe(0);
   });

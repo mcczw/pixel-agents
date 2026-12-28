@@ -12,7 +12,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { HookProcessInfo, HookProvider, SessionWhereabouts } from '../../core/src/provider.js';
+import type {
+  HookProcessInfo,
+  HookProvider,
+  PollingProvider,
+  SessionWhereabouts,
+} from '../../core/src/provider.js';
 import { AgentMoves } from './agentMoves.js';
 import { isPersistedSpawnChild, restoredAgentInit } from './agentPersistence.js';
 import { createAgentState } from './agentState.js';
@@ -43,6 +48,8 @@ import type { HookEvent, SessionOrigin } from './hookEventHandler.js';
 import { HookEventHandler } from './hookEventHandler.js';
 import { assignPaletteIfNeeded } from './paletteAssigner.js';
 import { PathSet, pathsMatch } from './pathKey.js';
+import { type PollingHandle, pollingHookShim, startPolling } from './providers/polling.js';
+import { sessionProjectOf } from './sessionProject.js';
 import { SessionRouter } from './sessionRouter.js';
 import { SubagentWatch } from './subagentWatch.js';
 import { cancelPermissionTimer, cancelWaitingTimer } from './timerManager.js';
@@ -57,7 +64,7 @@ import {
 import type { AgentState } from './types.js';
 
 /**
- * What only the adapter knows about a hooks-only session (Cursor CLI, Grok):
+ * What only the adapter knows about a hooks-only session (Cursor, Grok):
  * which of its terminals the session runs in, and whether a folder is one of
  * its own. Absent = no terminals, and only Watch All Sessions or a tracked
  * project dir shows such a session.
@@ -106,6 +113,7 @@ export class AgentRuntime {
   private hookEventHandler: HookEventHandler;
   private lifecycleCallbacks: RuntimeLifecycleCallbacks = {};
   private hooksOnlyHost: HooksOnlySessionHost = {};
+  private readonly pollingHandles: PollingHandle[] = [];
   /** Follows agents whose sessions move (EnterWorktree / ExitWorktree). */
   private readonly moves: AgentMoves;
 
@@ -113,7 +121,7 @@ export class AgentRuntime {
    * @param provider the provider whose transcripts are scanned and whose
    *   teams are followed (Claude Code).
    * @param otherProviders hooks-only providers whose events are routed too
-   *   (Cursor CLI, Grok): their sessions come from hooks alone.
+   *   (Cursor, Grok): their sessions come from hooks alone.
    */
   constructor(
     private readonly store: AgentStateStore,
@@ -344,24 +352,22 @@ export class AgentRuntime {
   }
 
   /**
-   * Show a hooks-only session (Cursor CLI, Grok) — or decline it. Shown when
-   * it runs in one of the adapter's terminals, in one of its folders, or
-   * anywhere under Watch All Sessions; a provider whose hooks also fire for a
-   * desktop app (Cursor) is shown only from a terminal.
+   * Show a hooks-only session (Cursor chats and CLI, Grok) — or decline it.
+   * Shown when it runs in one of the adapter's terminals, in one of its
+   * folders (or a git worktree of one), or anywhere under Watch All
+   * Sessions. Grouped under its project: the main checkout, with the
+   * worktree it runs in, if any. A session with no terminal (a desktop chat,
+   * a terminal outside the editor) is shown all the same, just not focusable.
    */
   private adoptHooksOnlySession(sessionId: string, cwd: string, origin: SessionOrigin): void {
     const terminal = this.hooksOnlyHost.terminalFor?.(origin.process);
     const fromTerminal = terminal !== undefined || Boolean(origin.process?.termProgram);
-    if (origin.terminalSessionsOnly && !fromTerminal) {
-      console.log(
-        `[Pixel Agents] Hook: ${origin.providerId} session ${sessionId.slice(0, 8)}... not adopted (not started from a terminal)`,
-      );
-      return;
-    }
+    const project = sessionProjectOf(cwd);
     const tracked =
       terminal !== undefined ||
       this.watchAllSessions.current ||
       this.hooksOnlyHost.isOwnFolder?.(cwd) === true ||
+      this.hooksOnlyHost.isOwnFolder?.(project.projectRoot) === true ||
       isTrackedProjectDir(cwd);
     if (!tracked) {
       console.log(
@@ -386,7 +392,11 @@ export class AgentRuntime {
         agent.terminalRef = terminal;
         this.registerAgent(agent.sessionId, agent.id);
       },
-      { providerId: origin.providerId, nickname: origin.displayName },
+      {
+        providerId: origin.providerId,
+        nickname: (fromTerminal && origin.terminalDisplayName) || origin.displayName,
+        project,
+      },
     );
   }
 
@@ -395,6 +405,17 @@ export class AgentRuntime {
   /** Route an incoming hook event to the appropriate agent. */
   handleHookEvent(providerId: string, event: Record<string, unknown>): void {
     this.hookEventHandler.handleEvent(providerId, event as HookEvent);
+  }
+
+  /**
+   * Poll `provider` until the runtime stops, routing its sessions like a
+   * hooks-only provider's (the same adoption policy decides what shows).
+   */
+  addPollingProvider(provider: PollingProvider): PollingHandle {
+    this.hookEventHandler.addProvider(pollingHookShim(provider));
+    const handle = startPolling(provider, (payload) => this.handleHookEvent(provider.id, payload));
+    this.pollingHandles.push(handle);
+    return handle;
   }
 
   /**
@@ -703,6 +724,7 @@ export class AgentRuntime {
    * server were already closed by their own exits.
    */
   stop(): void {
+    for (const handle of this.pollingHandles.splice(0)) handle.stop();
     this.hookEventHandler.dispose();
     this.moves.dispose();
     this.subagentWatch.dispose();

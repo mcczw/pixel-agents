@@ -365,7 +365,7 @@ async function main(): Promise<void> {
   try {
     // Create runtime first (before server.start, so we can pass it in)
     const runtime = new AgentRuntime(store, claudeProvider, hookProviders);
-    // No VS Code terminals here: a hooks-only session (Cursor CLI, Grok) is
+    // No VS Code terminals here: a hooks-only session (Cursor, Grok) is
     // this office's when it runs in one of its Directories.
     runtime.setHooksOnlySessionHost({
       isOwnFolder: (cwd) =>

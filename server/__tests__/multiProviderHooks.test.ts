@@ -86,7 +86,7 @@ describe('HookEventHandler with Claude, Cursor and Grok', () => {
   });
   const ofType = (type: string) => messages.filter((m) => m.type === type);
 
-  it('adopts a Cursor session from its first tool, labelled and owned by Cursor', () => {
+  it('adopts a Cursor session from its first tool, owned by Cursor', () => {
     handler.handleEvent(
       'cursor',
       cursorEvent('postToolUse', {
@@ -99,7 +99,12 @@ describe('HookEventHandler with Claude, Cursor and Grok', () => {
     expect(adopted[0]).toMatchObject({
       sessionId: 'conv-1',
       cwd: '/work/site',
-      origin: { providerId: 'cursor', displayName: 'Cursor CLI', hooksOnly: true },
+      origin: {
+        providerId: 'cursor',
+        displayName: 'Cursor',
+        terminalDisplayName: 'Cursor CLI',
+        hooksOnly: true,
+      },
     });
     const agent = [...agents.values()][0];
     expect(agent.providerId).toBe('cursor');
@@ -191,7 +196,7 @@ describe('HookEventHandler with Claude, Cursor and Grok', () => {
     expect(adopted).toHaveLength(0);
   });
 
-  it('a declined session (another folder, a desktop chat) is not retried in a loop', () => {
+  it('a declined session (another project) is not retried in a loop', () => {
     decline = true;
     handler.handleEvent('cursor', cursorEvent('afterAgentThought'));
     handler.handleEvent('cursor', cursorEvent('stop'));

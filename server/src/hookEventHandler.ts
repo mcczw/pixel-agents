@@ -42,8 +42,8 @@ export interface SessionOrigin {
   displayName: string;
   /** The provider follows its sessions by hooks alone (no transcript). */
   hooksOnly: boolean;
-  /** Only a session started from a terminal is to be shown. */
-  terminalSessionsOnly: boolean;
+  /** The name for a session started from a terminal, when it differs. */
+  terminalDisplayName?: string;
   process?: HookProcessInfo;
 }
 
@@ -105,15 +105,18 @@ export class HookEventHandler {
       ? providers
       : [providers as HookProvider];
     this.provider = list[0];
-    for (const provider of list) {
-      this.providersById.set(provider.id, provider);
-      if (provider.protocolVersion !== HookEventHandler.SUPPORTED_PROTOCOL_VERSION) {
-        console.warn(
-          `[Pixel Agents] HookProvider "${provider.id}" reports protocolVersion=${provider.protocolVersion}, ` +
-            `but handler understands ${HookEventHandler.SUPPORTED_PROTOCOL_VERSION}. ` +
-            `Events from this provider will be dropped.`,
-        );
-      }
+    for (const provider of list) this.addProvider(provider);
+  }
+
+  /** Route events for one more provider (a polling provider's shim). */
+  addProvider(provider: HookProvider): void {
+    this.providersById.set(provider.id, provider);
+    if (provider.protocolVersion !== HookEventHandler.SUPPORTED_PROTOCOL_VERSION) {
+      console.warn(
+        `[Pixel Agents] HookProvider "${provider.id}" reports protocolVersion=${provider.protocolVersion}, ` +
+          `but handler understands ${HookEventHandler.SUPPORTED_PROTOCOL_VERSION}. ` +
+          `Events from this provider will be dropped.`,
+      );
     }
   }
 
@@ -154,7 +157,9 @@ export class HookEventHandler {
       providerId: provider.id,
       displayName: provider.displayName,
       hooksOnly: provider.hooksOnly === true,
-      terminalSessionsOnly: provider.terminalSessionsOnly === true,
+      ...(provider.terminalDisplayName
+        ? { terminalDisplayName: provider.terminalDisplayName }
+        : {}),
       ...(process ? { process } : {}),
     };
   }
@@ -396,7 +401,7 @@ export class HookEventHandler {
         cwd,
         this.originOf(provider, normalized.process),
       );
-      // Declined (another project, or a desktop chat): nothing more to do.
+      // Declined (another project): nothing more to do.
       if (this.findAgentId(event.session_id) === undefined) return;
       this.handleEvent(_providerId, event);
       return;

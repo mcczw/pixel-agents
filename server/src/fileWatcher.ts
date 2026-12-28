@@ -48,6 +48,7 @@ import { clearContextUsage, seedContextUsage } from './contextUsage.js';
 import type { DismissalTracker } from './dismissalTracker.js';
 import { assignPaletteIfNeeded } from './paletteAssigner.js';
 import { pathsMatch } from './pathKey.js';
+import type { SessionProject } from './sessionProject.js';
 import type { SubagentWatch } from './subagentWatch.js';
 import { cancelPermissionTimer, cancelWaitingTimer, clearAgentActivity } from './timerManager.js';
 import { getHookProvider, processTranscriptLine } from './transcriptParser.js';
@@ -1078,8 +1079,9 @@ export function adoptExternalSessionFromHook(
 
   persistAgents: () => void,
   onAgentCreated?: (agent: AgentState) => void,
-  /** A hooks-only agent's provider, and the label it is shown with. */
-  origin?: { providerId: string; nickname?: string },
+  /** A hooks-only agent's provider, the label it is shown with, and the
+   *  project it is grouped under. */
+  origin?: { providerId: string; nickname?: string; project?: SessionProject },
 ): void {
   if (transcriptPath) {
     // File-based provider (Claude, Codex): adopt with JSONL file watching
@@ -1127,11 +1129,16 @@ export function adoptExternalSessionFromHook(
   } else {
     // Hooks-only provider (OpenCode, Copilot): no transcript file, all state from hooks
     const id = nextAgentIdRef.current++;
+    // An office Directory's worktree first; else the project the session's
+    // git checkout belongs to (a worktree anywhere groups under its repo).
     const located = worktreeAttribution(cwd, undefined);
+    const project = origin?.project;
+    const groupFolder = project?.projectRoot ?? cwd;
     const directoryName =
       located?.directoryName ??
-      directoryNameResolver?.({ cwd }) ??
-      (cwd ? path.basename(cwd) : undefined);
+      directoryNameResolver?.({ cwd: groupFolder }) ??
+      (groupFolder ? path.basename(groupFolder) : undefined);
+    const worktree = located?.worktree ?? project?.worktree;
     const agent = createAgentState({
       id,
       sessionId,
@@ -1142,7 +1149,7 @@ export function adoptExternalSessionFromHook(
       hooksOnly: true,
       lastDataAt: Date.now(),
       directoryName,
-      worktree: located?.worktree,
+      worktree,
       cwd: cwd || undefined,
       ...(origin ? { providerId: origin.providerId, nickname: origin.nickname } : {}),
     });
