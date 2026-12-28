@@ -634,6 +634,8 @@ export type SettingsCategoryId =
   | 'agents'
   | 'agent-labels'
   | 'claude-code'
+  | 'cursor'
+  | 'grok'
   | 'pixel-office-mcp'
   | 'external-assets'
   | 'help'

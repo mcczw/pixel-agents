@@ -109,7 +109,9 @@ export async function launchVSCode(
   const seedConfig = opts.seedConfig ?? {
     vscode: { agentLabel: E2E_AGENT_LABEL, showHostDirectories: true },
     standalone: { agentLabel: E2E_AGENT_LABEL, showHostDirectories: true },
-    hooksConsent: { claude: 'granted' },
+    // Cursor and Grok answered too, so their asks don't cover the office;
+    // declined keeps their hooks out of the test HOME.
+    hooksConsent: { claude: 'granted', cursor: 'declined', grok: 'declined' },
     // The Pixel Office MCP's first-run ask answered too (launches get no
     // --mcp-config); its own specs are standalone.
     officeMcpConsent: 'declined',

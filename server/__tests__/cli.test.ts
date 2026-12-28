@@ -374,11 +374,12 @@ describe('dist/cli.js entry-point guard', () => {
       expect(consent).toBe('granted');
 
       // ZERO friction: nothing that reads as a question or a deferral was
-      // printed. The prompt headline, the [Y/n/never] question, and both
-      // no-consent notices would each be a prompt this user must not see.
+      // printed for Claude Code. The prompt headline, the [Y/n/never]
+      // question, and both no-consent notices would each be a prompt this
+      // user must not see. (Cursor and Grok, new providers, ask for their own.)
       expect(output()).not.toContain('needs to add its hooks');
       expect(output()).not.toContain('[Y/n/never]');
-      expect(output()).not.toContain('needs one-time approval');
+      expect(output()).not.toContain('Claude Code hooks not installed');
       expect(output()).not.toContain('asked again next time');
     });
   });
@@ -401,7 +402,7 @@ describe('dist/cli.js entry-point guard', () => {
     await runCliServer(tmpHome, async ({ output }) => {
       await new Promise((resolve) => setTimeout(resolve, 500));
       expect(fs.existsSync(path.join(tmpHome, '.claude', 'settings.json'))).toBe(false);
-      expect(output()).toContain('Hooks NOT installed');
+      expect(output()).toContain('Claude Code hooks NOT installed');
       expect(output()).not.toContain('[Pixel Agents] Hooks installed');
     });
   });

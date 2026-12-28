@@ -67,7 +67,7 @@ import {
 import type { OfficeMcpFeature } from '../../server/src/mcp/composeOfficeMcp.js';
 import type { OfficePlaceFacts } from '../../server/src/officeFacts.js';
 import { getPaletteCount } from '../../server/src/paletteAssigner.js';
-import { PathSet } from '../../server/src/pathKey.js';
+import { isInsideFolder, PathSet } from '../../server/src/pathKey.js';
 import { handlePcShellMessage } from '../../server/src/pcShells.js';
 import type { ConsentEffects } from '../../server/src/providers/hook/consentExecutor.js';
 import { applyConsentChoice } from '../../server/src/providers/hook/consentExecutor.js';
@@ -79,7 +79,7 @@ import {
 } from '../../server/src/providers/hook/consentGate.js';
 import {
   claudeProvider,
-  copyHookScript,
+  copyProviderHookScript,
   hookProviderById,
   hookProviders,
 } from '../../server/src/providers/index.js';
@@ -107,6 +107,7 @@ import {
   LAYOUT_REVISION_KEY,
 } from './constants.js';
 import { workspaceDirectories } from './hostDirectories.js';
+import { TerminalProcesses } from './terminalProcesses.js';
 import { createVscodeOfficeMcp, type VscodeOfficeAssets } from './vscodeOfficeMcp.js';
 import { VscodePcShells } from './vscodePcShells.js';
 import { VscodeTerminalAdapter } from './vscodeTerminalAdapter.js';
@@ -179,6 +180,8 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
   // it): registered on the first resolveWebviewView, once for the provider's
   // lifetime — the view is resolved again each time it is shown.
   private terminalListeners: vscode.Disposable[] | null = null;
+  /** Shell pid → terminal, to link the hooks-only agents (Cursor CLI, Grok) to theirs. */
+  private readonly terminalProcesses = new TerminalProcesses();
 
   // Shared agent lifecycle core (timer Maps, scanners, hook handler, dismissal tracker)
   private runtime: AgentRuntime;
@@ -351,7 +354,12 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
     });
 
     // Create shared runtime (owns timer Maps, scanners, hook handler, dismissal tracker)
-    this.runtime = new AgentRuntime(this.store, claudeProvider);
+    this.runtime = new AgentRuntime(this.store, claudeProvider, hookProviders);
+    this.runtime.setHooksOnlySessionHost({
+      terminalFor: (process) => this.terminalProcesses.terminalFor(process),
+      isOwnFolder: (cwd) =>
+        (vscode.workspace.workspaceFolders ?? []).some((f) => isInsideFolder(f.uri.fsPath, cwd)),
+    });
 
     this.initServer();
   }
@@ -365,11 +373,13 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
   }
 
   /** End an agent as its card's × does: its terminal disposed, or, with no
-   *  terminal of ours, dismissed so the external scanner doesn't re-adopt it. */
+   *  terminal of ours, dismissed so the external scanner doesn't re-adopt it.
+   *  An external agent's linked terminal (a Cursor CLI or Grok session the
+   *  user started) is theirs, never closed from the office. */
   private endAgent(id: number): void {
     const agent = this.store.get(id);
     if (!agent) return;
-    if (agent.terminalRef) {
+    if (agent.terminalRef && !agent.isExternal) {
       agent.terminalRef.dispose();
     } else {
       this.runtime.dismissalTracker.dismiss(agent.jsonlFile);
@@ -474,10 +484,11 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // Only hook installation/script-copy is gated by the toggle. The
         // runtime's single hooksEnabled ref follows the Claude provider until
         // the scanners grow per-provider awareness with the Settings UI.
-        const hooksEnabled = getHooksEnabled(claudeProvider.id);
-        this.runtime.hooksEnabled.current = hooksEnabled;
-        if (hooksEnabled) {
-          void this.installHooksIfConsented(config.port, config.token);
+        this.runtime.hooksEnabled.current = getHooksEnabled(claudeProvider.id);
+        for (const provider of hookProviders) {
+          if (getHooksEnabled(provider.id)) {
+            void this.installHooksIfConsented(provider, config.port, config.token);
+          }
         }
         // An installed usage bridge runs the script from ~/.pixel-agents/hooks/:
         // bring it up to this version's copy.
@@ -504,9 +515,8 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
     port: number | undefined,
     token: string | undefined,
   ): Promise<void> {
-    // The bundled claude-hook.js script belongs to the Claude provider alone;
-    // another provider's install must neither copy it nor be blocked by it.
-    if (provider.id === claudeProvider.id && !copyHookScript(this.context.extensionPath)) {
+    // Each provider copies its own script; one's failure never blocks another's install.
+    if (!copyProviderHookScript(provider, this.context.extensionPath)) {
       vscode.window.showErrorMessage(
         'Pixel Agents: could not install the hook script — hooks not installed.',
       );
@@ -613,20 +623,24 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
    *  The fresh-install population gets nothing here — the ask happens when
    *  the office is opened, which also means hooks are not installed until the
    *  panel is first viewed. Fail-closed by construction: no answer, no write. */
-  private async installHooksIfConsented(port: number, token: string): Promise<void> {
-    if (getHooksConsent(claudeProvider.id) !== 'granted') {
-      if (!(await claudeProvider.areHooksInstalled())) {
+  private async installHooksIfConsented(
+    provider: HookProvider,
+    port: number,
+    token: string,
+  ): Promise<void> {
+    if (getHooksConsent(provider.id) !== 'granted') {
+      if (!(await provider.areHooksInstalled().catch(() => false))) {
         return; // fresh install — the webview consent dialog owns this ask
       }
       // Already installed and already firing: grant and migrate silently.
-      grantHooksConsent(claudeProvider.id);
+      grantHooksConsent(provider.id);
     }
-    await this.installHooksAndScript(claudeProvider, port, token);
+    await this.installHooksAndScript(provider, port, token);
     // Truthful success report for THIS path: a webviewReady handshake that
     // raced the install read the pre-install state, and installHooksAndScript
     // itself no longer sends an optimistic status (its other caller,
     // setHooksEnabled, re-derives on its own).
-    await this.reportHooksStatus(claudeProvider);
+    await this.reportHooksStatus(provider);
   }
 
   /** This surface's half of carrying out a consent answer for one provider. The choice→action rule and the write
@@ -900,7 +914,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         // from the first frame.
         this.webview?.postMessage({
           type: 'providerCapabilities',
-          readingTools: [...claudeProvider.readingTools],
+          readingTools: [...new Set(hookProviders.flatMap((p) => [...p.readingTools]))],
           subagentToolNames: [...claudeProvider.subagentToolNames],
         });
 
@@ -1321,6 +1335,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
   dispose() {
     for (const listener of this.terminalListeners ?? []) listener.dispose();
     this.terminalListeners = null;
+    this.terminalProcesses.dispose();
     this.worktrees.dispose();
     this.pcShells.dispose();
     this.pixelAgentsServer?.stop();

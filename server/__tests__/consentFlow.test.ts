@@ -104,7 +104,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
     it('asks a privileged connection, carrying the provider disclosure verbatim', async () => {
       await connect();
 
-      const request = sent.find((m) => m.type === 'hooksConsentRequest');
+      const request = sent.find(
+        (m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude',
+      );
       expect(request).toEqual({
         type: 'hooksConsentRequest',
         providerId: 'claude',
@@ -128,8 +130,10 @@ describe('clientMessageHandler: hooks consent flow', () => {
       await settle();
       sent = [];
       await connect();
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeUndefined();
-      expect(sent.find((m) => m.type === 'hooksStatus')).toEqual({
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeUndefined();
+      expect(sent.find((m) => m.type === 'hooksStatus' && m.providerId === 'claude')).toEqual({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: false,
@@ -145,10 +149,12 @@ describe('clientMessageHandler: hooks consent flow', () => {
         ctx,
       );
       await settle();
-      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
-        headline: CONSENT_INSTALL_HEADLINE,
-        disclosure: CONSENT_DISCLOSURE,
-      });
+      expect(sent.find((m) => m.type === 'hooksStatus' && m.providerId === 'claude')).toMatchObject(
+        {
+          headline: CONSENT_INSTALL_HEADLINE,
+          disclosure: CONSENT_DISCLOSURE,
+        },
+      );
     });
 
     // A spectator's answer would be ignored (below), so showing it the dialog
@@ -157,14 +163,18 @@ describe('clientMessageHandler: hooks consent flow', () => {
       ctx.privileged = false;
       await connect();
 
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeUndefined();
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeUndefined();
     });
 
     it('never asks once consent is recorded', async () => {
       grantHooksConsent('claude');
       await connect();
 
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeUndefined();
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeUndefined();
     });
 
     // The silent-grant population (a pre-consent version's install, migrated at
@@ -174,7 +184,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
       seedInstalledHooks();
       await connect();
 
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeUndefined();
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeUndefined();
     });
 
     it('never asks while the hooks preference is off', async () => {
@@ -183,7 +195,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
       setHooksEnabled('claude', false);
       await connect();
 
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeUndefined();
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeUndefined();
     });
 
     // Not-now writes nothing, so the gate must still be open on the next
@@ -195,7 +209,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
       sent = [];
 
       await connect();
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeDefined();
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeDefined();
     });
   });
 
@@ -213,7 +229,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
       );
       handleClientMessage({ type: 'replayIntro' }, (m) => sent.push(m), ctx);
 
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toEqual({
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toEqual({
         type: 'hooksConsentRequest',
         providerId: 'claude',
         headline: CONSENT_INSTALL_HEADLINE,
@@ -231,7 +249,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
       ctx.privileged = false;
       handleClientMessage({ type: 'replayIntro' }, (m) => sent.push(m), ctx);
 
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeUndefined();
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeUndefined();
     });
   });
 
@@ -250,11 +270,13 @@ describe('clientMessageHandler: hooks consent flow', () => {
 
       expect(sideEffect).toEqual({ providerId: 'claude', enabled: true });
       expect(getHooksEnabled('claude')).toBe(true);
-      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
-        type: 'hooksStatus',
-        providerId: 'claude',
-        installed: true,
-      });
+      expect(sent.find((m) => m.type === 'hooksStatus' && m.providerId === 'claude')).toMatchObject(
+        {
+          type: 'hooksStatus',
+          providerId: 'claude',
+          installed: true,
+        },
+      );
     });
 
     // Same stranding rule as the Settings toggle: intent is never persisted
@@ -270,7 +292,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
       await settle();
 
       expect(getHooksEnabled('claude')).toBe(false);
-      expect(sent.filter((m) => m.type === 'hooksStatus').at(-1)).toMatchObject({
+      expect(
+        sent.filter((m) => m.type === 'hooksStatus' && m.providerId === 'claude').at(-1),
+      ).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: false,
@@ -403,11 +427,13 @@ describe('clientMessageHandler: hooks consent flow', () => {
       // The record flips to the decline — the truthful current answer, and
       // the provenance a later notNow revision reads.
       expect(getHooksConsent('claude')).toBe('declined');
-      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
-        type: 'hooksStatus',
-        providerId: 'claude',
-        installed: false,
-      });
+      expect(sent.find((m) => m.type === 'hooksStatus' && m.providerId === 'claude')).toMatchObject(
+        {
+          type: 'hooksStatus',
+          providerId: 'claude',
+          installed: false,
+        },
+      );
     });
 
     it('a revised notNow reverts everything: uninstall, clear the record, preference untouched', async () => {
@@ -423,17 +449,21 @@ describe('clientMessageHandler: hooks consent flow', () => {
       expect(getHooksConsent('claude')).toBe('unanswered');
       // "Not now" must not persist hooks-off — that would retire the ask.
       expect(getHooksEnabled('claude')).toBe(true);
-      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
-        type: 'hooksStatus',
-        providerId: 'claude',
-        installed: false,
-      });
+      expect(sent.find((m) => m.type === 'hooksStatus' && m.providerId === 'claude')).toMatchObject(
+        {
+          type: 'hooksStatus',
+          providerId: 'claude',
+          installed: false,
+        },
+      );
 
       // The load-bearing half: the world is as if never answered, so the next
       // connect asks again.
       sent = [];
       await connect();
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeDefined();
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeDefined();
     });
 
     // Fail closed on a failed undo: while entries are still on disk and still
@@ -451,11 +481,13 @@ describe('clientMessageHandler: hooks consent flow', () => {
       await settle();
 
       expect(getHooksConsent('claude')).toBe('granted');
-      expect(sent.find((m) => m.type === 'hooksStatus')).toMatchObject({
-        type: 'hooksStatus',
-        providerId: 'claude',
-        installed: true,
-      });
+      expect(sent.find((m) => m.type === 'hooksStatus' && m.providerId === 'claude')).toMatchObject(
+        {
+          type: 'hooksStatus',
+          providerId: 'claude',
+          installed: true,
+        },
+      );
     });
 
     // The population issue #377 is about: a settings.json the installer refuses to touch. `install` records the grant
@@ -482,7 +514,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
       // The load-bearing half: the ask genuinely comes back.
       sent = [];
       await connect();
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeDefined();
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeDefined();
     });
 
     // The other stranding cell: "Don't Ask Again", Back, "Not Now". The decline persisted hooks-off and the gate
@@ -512,7 +546,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
       // The load-bearing half: the ask genuinely comes back.
       sent = [];
       await connect();
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeDefined();
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeDefined();
     });
 
     // The three-answer stranding cell: never → install (which FAILS) → notNow. The install's grant replaces the
@@ -545,7 +581,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
       // The load-bearing half: the ask genuinely comes back.
       sent = [];
       await connect();
-      expect(sent.find((m) => m.type === 'hooksConsentRequest')).toBeDefined();
+      expect(
+        sent.find((m) => m.type === 'hooksConsentRequest' && m.providerId === 'claude'),
+      ).toBeDefined();
     });
 
     // The Intro is DESIGNED to produce two answers in a row (walk Back, revise). Both dispatch without awaiting and
@@ -584,7 +622,9 @@ describe('clientMessageHandler: hooks consent flow', () => {
       // preference beside live entries.
       expect(getHooksConsent('claude')).toBe('declined');
       expect(getHooksEnabled('claude')).toBe(false);
-      expect(sent.filter((m) => m.type === 'hooksStatus').at(-1)).toMatchObject({
+      expect(
+        sent.filter((m) => m.type === 'hooksStatus' && m.providerId === 'claude').at(-1),
+      ).toMatchObject({
         type: 'hooksStatus',
         providerId: 'claude',
         installed: false,

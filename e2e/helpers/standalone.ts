@@ -328,10 +328,15 @@ export async function launchStandalone(
       standalone: { showHostDirectories: true },
       // The first-run asks answered: hooks granted, the Pixel Office MCP
       // declined (launches get no --mcp-config). The consent specs opt out
-      // of both with seedHooksConsent: false.
+      // of both with seedHooksConsent: false; Cursor and Grok stay answered
+      // either way, so Claude's Intro is the only ask (cursor-grok.spec.ts
+      // seeds its own to ask all three).
       ...((options.seedHooksConsent ?? true)
-        ? { hooksConsent: { claude: 'granted' }, officeMcpConsent: 'declined' }
-        : {}),
+        ? {
+            hooksConsent: { claude: 'granted', cursor: 'declined', grok: 'declined' },
+            officeMcpConsent: 'declined',
+          }
+        : { hooksConsent: { cursor: 'declined', grok: 'declined' } }),
       ...options.seedConfig,
     };
     fs.mkdirSync(path.dirname(configPath), { recursive: true });

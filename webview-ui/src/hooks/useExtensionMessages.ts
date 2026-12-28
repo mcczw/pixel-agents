@@ -159,6 +159,8 @@ interface ExtensionMessageState {
    *  and the server's exact disclosure copy, so the consent step renders the terms being approved with no client
    *  duplicate to drift. Cleared on answer/dismissal, and by a matching provider's hooksStatus installed=true. */
   consentRequest: HooksConsentRequest | null;
+  /** Every pending ask, head first: one Intro answers them all. */
+  consentQueue: readonly HooksConsentRequest[];
   dismissConsentRequest: (providerId: string | null) => void;
   // Areas
   areaMappings: Record<string, string[]>;
@@ -1029,6 +1031,7 @@ export function useExtensionMessages(
     hooksEnabled,
     setHooksEnabled,
     consentRequest,
+    consentQueue,
     // Called when a tour ends (answer + Let's Go, the X, Escape) with the providerId that tour was ABOUT, removing
     // that entry so the next provider's ask becomes the head. Keyed by id, not a blind shift: an answered ask's own
     // installed:true moot may already have removed the head, and a shift would then drop the NEXT provider's ask

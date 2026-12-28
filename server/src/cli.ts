@@ -10,6 +10,7 @@
 
 import * as path from 'path';
 
+import type { HookProvider } from '../../core/src/provider.js';
 import { AgentRuntime } from './agentRuntime.js';
 import { AgentStateStore } from './agentStateStore.js';
 import { buildAssetCache } from './assetReload.js';
@@ -40,9 +41,10 @@ import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import { composeOfficeMcp, type OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
 import { terminalGuard } from './mcp/messaging.js';
 import type { OfficePlaceFacts } from './officeFacts.js';
+import { isInsideFolder } from './pathKey.js';
 import {
   claudeProvider,
-  copyHookScript,
+  copyProviderHookScript,
   hookProviderById,
   hookProviders,
 } from './providers/index.js';
@@ -198,9 +200,15 @@ Options:
  * Claude Code spawn a dead `node` process for every event, which is strictly
  * worse than no hooks at all.
  */
-function copyHookScriptOrReport(packageRoot: string, context = ''): boolean {
-  if (copyHookScript(packageRoot)) return true;
-  console.error(`[Pixel Agents] Hooks NOT installed${context}: hook script missing.`);
+function copyHookScriptOrReport(
+  provider: HookProvider,
+  packageRoot: string,
+  context = '',
+): boolean {
+  if (copyProviderHookScript(provider, packageRoot)) return true;
+  console.error(
+    `[Pixel Agents] ${provider.displayName} hooks NOT installed${context}: hook script missing.`,
+  );
   return false;
 }
 
@@ -356,7 +364,13 @@ async function main(): Promise<void> {
 
   try {
     // Create runtime first (before server.start, so we can pass it in)
-    const runtime = new AgentRuntime(store, claudeProvider);
+    const runtime = new AgentRuntime(store, claudeProvider, hookProviders);
+    // No VS Code terminals here: a hooks-only session (Cursor, Grok) is
+    // this office's when it runs in one of its Directories.
+    runtime.setHooksOnlySessionHost({
+      isOwnFolder: (cwd) =>
+        listDirectoryLocations([hostDirectory()]).some((d) => isInsideFolder(d.path, cwd)),
+    });
 
     // Agents whose terminals outlived the last server (--pty-host): back in
     // the office before any browser connects.
@@ -385,14 +399,10 @@ async function main(): Promise<void> {
       if (!provider) return; // unknown id: nothing to install into
       if (enabled) {
         // An explicit toggle in the UI IS the consent to modify the
-        // provider's settings file. The bundled claude-hook.js script belongs
-        // to the Claude provider alone; another provider's install must
-        // neither copy it nor be blocked by it.
+        // provider's settings file. Each provider copies its own script; one's
+        // failure never blocks another's install.
         grantHooksConsent(provider.id);
-        if (
-          provider.id === claudeProvider.id &&
-          !copyHookScriptOrReport(packageRoot, ' (user toggle)')
-        ) {
+        if (!copyHookScriptOrReport(provider, packageRoot, ' (user toggle)')) {
           return;
         }
         try {
@@ -537,40 +547,43 @@ async function main(): Promise<void> {
     runtime.hooksEnabled.current = getHooksEnabled(claudeProvider.id);
     runtime.watchAllSessions.current = adapter.getSetting('pixel-agents.watchAllSessions', false);
 
-    // Install hooks on startup if the persisted setting says so — gated on the
-    // one-time consent to modify ~/.claude/settings.json.
-    if (runtime.hooksEnabled.current) {
-      let consent = getHooksConsent(claudeProvider.id) === 'granted';
-      if (!consent && (await claudeProvider.areHooksInstalled())) {
+    // Install each provider's hooks on startup if its persisted setting says
+    // so — gated on the one-time consent to modify its hooks file.
+    for (const provider of hookProviders) {
+      if (!getHooksEnabled(provider.id)) {
+        // Without this line, a persisted hooks-off makes startup skip the entire
+        // consent/install flow with zero output — indistinguishable from a bug.
+        console.log(
+          `[Pixel Agents] ${provider.displayName} hooks disabled — enable "Instant Detection (Hooks)" in the UI settings to install them.`,
+        );
+        continue;
+      }
+      let consent = getHooksConsent(provider.id) === 'granted';
+      if (!consent && (await provider.areHooksInstalled().catch(() => false))) {
         // Our hooks are already installed and already firing — a pre-consent
-        // version put them there. Grant and continue with NO prompt: the
-        // install below is the 14 -> 12 migration, and it only ever REDUCES
-        // scope (it drops UserPromptSubmit and TaskCreated, the two events that
-        // forwarded prompt text and were consumed by nothing). Asking would buy
-        // this user no protection they do not already have, so they are not
-        // asked. A fresh install still is, in full — in the browser UI, when a
-        // tokened client connects (clientMessageHandler's webviewReady).
-        grantHooksConsent(claudeProvider.id);
+        // version put them there. Grant and continue with NO prompt: for
+        // Claude the install below is the 14 -> 12 migration, and it only
+        // ever REDUCES scope (it drops UserPromptSubmit and TaskCreated, the
+        // two events that forwarded prompt text and were consumed by
+        // nothing). Asking would buy this user no protection they do not
+        // already have, so they are not asked. A fresh install still is, in
+        // full — in the browser UI, when a tokened client connects
+        // (clientMessageHandler's webviewReady).
+        grantHooksConsent(provider.id);
         consent = true;
       }
       if (!consent) {
         console.log(
-          '[Pixel Agents] Hooks not installed: modifying ~/.claude/settings.json needs one-time approval — open the URL below to review and approve it.',
+          `[Pixel Agents] ${provider.displayName} hooks not installed: needs one-time approval — open the URL below to review and approve it.`,
         );
-      } else if (copyHookScriptOrReport(packageRoot)) {
+      } else if (copyHookScriptOrReport(provider, packageRoot)) {
         try {
-          await claudeProvider.installHooks(`http://127.0.0.1:${config.port}`, config.token);
-          console.log('[Pixel Agents] Hooks installed');
+          await provider.installHooks(`http://127.0.0.1:${config.port}`, config.token);
+          console.log(`[Pixel Agents] ${provider.displayName} hooks installed`);
         } catch (err) {
           console.error(`[Pixel Agents] ${err instanceof Error ? err.message : String(err)}`);
         }
       }
-    } else {
-      // Without this line, a persisted hooks-off makes startup skip the entire
-      // consent/install flow with zero output — indistinguishable from a bug.
-      console.log(
-        '[Pixel Agents] Hooks disabled — enable "Instant Detection (Hooks)" in the UI settings to install them.',
-      );
     }
 
     // Sessions in a Directory's worktrees (ours or Claude's own) belong to

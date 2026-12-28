@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 
 import { HOOK_API_PREFIX } from '../../../../constants.js';
+import { ranForAnotherCli } from '../../shared/otherCli.js';
 import { liveServers, postToServer } from './serverRegistry.js';
 
 /** Per-server POST timeout. */
@@ -44,6 +45,11 @@ async function main(): Promise<void> {
 
   const eventName = (data.hook_event_name as string | undefined) ?? '?';
   const sid = (data.session_id as string | undefined)?.slice(0, 8) ?? '?';
+
+  if (ranForAnotherCli(data)) {
+    hookDebug(`exit reason=other-cli event=${eventName} sid=${sid}`);
+    process.exit(0);
+  }
 
   // Multi-server fan-out (D4): deliver to every live server in the registry,
   // or the single legacy server.json when the registry has no live entries.

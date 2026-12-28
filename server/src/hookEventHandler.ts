@@ -1,6 +1,11 @@
 import * as path from 'path';
 
-import type { AgentEvent, HookProvider, SessionWhereabouts } from '../../core/src/provider.js';
+import type {
+  AgentEvent,
+  HookProcessInfo,
+  HookProvider,
+  SessionWhereabouts,
+} from '../../core/src/provider.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import { SESSION_END_GRACE_MS } from './constants.js';
 import { pathsMatch } from './pathKey.js';
@@ -30,15 +35,32 @@ export interface HookEvent {
  * When an event is successfully delivered, sets `agent.hookDelivered = true` which
  * suppresses heuristic timers (permission 7s, text-idle 5s) for that agent.
  */
+/** Which provider reported a session being adopted, and the process its hook ran under. */
+export interface SessionOrigin {
+  providerId: string;
+  /** The provider's name, shown beside the agent's folder. */
+  displayName: string;
+  /** The provider follows its sessions by hooks alone (no transcript). */
+  hooksOnly: boolean;
+  /** The name for a session started from a terminal, when it differs. */
+  terminalDisplayName?: string;
+  process?: HookProcessInfo;
+}
+
 /** Callback for session lifecycle events detected via hooks. */
 interface SessionLifecycleCallbacks {
   /** Called when an external session is detected (unknown session_id in SessionStart).
-   *  transcriptPath is undefined for providers without transcripts (OpenCode, Copilot). */
+   *  transcriptPath is undefined for providers without transcripts (OpenCode, Copilot).
+   *  The host may decline (not adopt) it. */
   onExternalSessionDetected?: (
     sessionId: string,
     transcriptPath: string | undefined,
     cwd: string,
+    origin?: SessionOrigin,
   ) => void;
+  /** Called with the process every hook of a known hooks-only session ran
+   *  under: the host links the agent to its terminal if it isn't yet. */
+  onSessionProcess?: (agentId: number, process: HookProcessInfo) => void;
   /** Called when /clear is detected via hooks (SessionEnd reason=clear + SessionStart source=clear). */
   onSessionClear?: (
     agentId: number,
@@ -66,14 +88,29 @@ export class HookEventHandler {
   /** Highest HookProvider.protocolVersion this handler understands. */
   private static readonly SUPPORTED_PROTOCOL_VERSION = 1;
 
+  /** The runtime's own provider: the one an agent without a providerId,
+   *  and an event from an unregistered provider id, belong to. */
+  private provider: HookProvider;
+  private providersById = new Map<string, HookProvider>();
+
   constructor(
     private agents: AgentStateStore,
     private waitingTimers: Map<number, ReturnType<typeof setTimeout>>,
     private permissionTimers: Map<number, ReturnType<typeof setTimeout>>,
-    private provider: HookProvider,
+    providers: HookProvider | readonly HookProvider[],
     private sessionRouter: SessionRouter,
     private watchAllSessionsRef?: { current: boolean },
   ) {
+    const list: readonly HookProvider[] = Array.isArray(providers)
+      ? providers
+      : [providers as HookProvider];
+    this.provider = list[0];
+    for (const provider of list) this.addProvider(provider);
+  }
+
+  /** Route events for one more provider (a polling provider's shim). */
+  addProvider(provider: HookProvider): void {
+    this.providersById.set(provider.id, provider);
     if (provider.protocolVersion !== HookEventHandler.SUPPORTED_PROTOCOL_VERSION) {
       console.warn(
         `[Pixel Agents] HookProvider "${provider.id}" reports protocolVersion=${provider.protocolVersion}, ` +
@@ -83,16 +120,60 @@ export class HookEventHandler {
     }
   }
 
+  private providerFor(providerId: string): HookProvider {
+    return this.providersById.get(providerId) ?? this.provider;
+  }
+
+  /** The provider a session already belongs to — its agent's, or its pending
+   *  SessionStart's — or undefined for a session not seen yet. */
+  private ownerOf(sessionId: string): string | undefined {
+    const agentId = this.sessionRouter.resolve(sessionId);
+    let agent = agentId !== undefined ? this.agents.get(agentId) : undefined;
+    if (!agent) {
+      for (const a of this.agents.values()) {
+        if (a.sessionId === sessionId) {
+          agent = a;
+          break;
+        }
+      }
+    }
+    if (agent) return agent.providerId ?? this.provider.id;
+    const pending = this.sessionRouter.peekPending(sessionId);
+    if (pending) return pending.providerId ?? this.provider.id;
+    return undefined;
+  }
+
+  private findAgentId(sessionId: string): number | undefined {
+    const agentId = this.sessionRouter.resolve(sessionId);
+    if (agentId !== undefined) return agentId;
+    for (const [id, agent] of this.agents) {
+      if (agent.sessionId === sessionId) return id;
+    }
+    return undefined;
+  }
+
+  private originOf(provider: HookProvider, process?: HookProcessInfo): SessionOrigin {
+    return {
+      providerId: provider.id,
+      displayName: provider.displayName,
+      hooksOnly: provider.hooksOnly === true,
+      ...(provider.terminalDisplayName
+        ? { terminalDisplayName: provider.terminalDisplayName }
+        : {}),
+      ...(process ? { process } : {}),
+    };
+  }
+
   /** Merged set of tool names that spawn subagents (teammates + within-turn subagents
    *  when a team provider is attached, or the base HookProvider set otherwise). */
-  private getSubagentToolSet(): ReadonlySet<string> {
-    if (this.provider.team) {
+  private getSubagentToolSet(provider: HookProvider = this.provider): ReadonlySet<string> {
+    if (provider.team) {
       return new Set<string>([
-        ...this.provider.team.teammateSpawnTools,
-        ...this.provider.team.withinTurnSubagentTools,
+        ...provider.team.teammateSpawnTools,
+        ...provider.team.withinTurnSubagentTools,
       ]);
     }
-    return this.provider.subagentToolNames;
+    return provider.subagentToolNames;
   }
 
   /** Check if a session is tracked (in workspace project dir, or Watch All Sessions ON). */
@@ -134,7 +215,8 @@ export class HookEventHandler {
    * @param event - The hook event payload from the CLI tool
    */
   handleEvent(_providerId: string, event: HookEvent): void {
-    if (this.provider.protocolVersion !== HookEventHandler.SUPPORTED_PROTOCOL_VERSION) {
+    const provider = this.providerFor(_providerId);
+    if (provider.protocolVersion !== HookEventHandler.SUPPORTED_PROTOCOL_VERSION) {
       return; // version mismatch already logged in constructor
     }
     // ── Provider normalization boundary ───────────────────────────────────────
@@ -144,9 +226,21 @@ export class HookEventHandler {
     // uses the normalized AgentEvent.kind. Raw `event.*` reads are still allowed in a few
     // places for provider-specific metadata that AgentEvent doesn't capture (transcript_path,
     // cwd for external-session adoption; event-specific teammate identity for routing).
-    const normalized = this.provider.normalizeHookEvent(event);
+    const normalized = provider.normalizeHookEvent(event);
     if (!normalized) return; // unknown / uninteresting event -- silently drop
     const normEvent = normalized.event;
+    // One action can reach the office through several CLIs' hooks (grok runs
+    // the Claude and Cursor hooks too). The hook scripts stand down for each
+    // other; this is the backstop: a session belongs to the provider that
+    // reported it first, and another provider's events for it are dropped.
+    const owner = this.ownerOf(event.session_id);
+    if (owner !== undefined && owner !== provider.id) {
+      if (debug)
+        console.log(
+          `[Pixel Agents] Hook: ${event.hook_event_name} from ${provider.id} for ${owner} session ${event.session_id.slice(0, 8)}... dropped`,
+        );
+      return;
+    }
     const eventName = event.hook_event_name; // retained for logs only
     // CI / e2e diagnostic: see agentStateStore.ts debugLogBroadcast comment.
     if (process.env['PIXEL_AGENTS_DEBUG_LOG']) {
@@ -247,6 +341,8 @@ export class HookEventHandler {
           sessionId: event.session_id,
           transcriptPath,
           cwd: cwd ?? '',
+          providerId: provider.id,
+          ...(normalized.process ? { process: normalized.process } : {}),
         });
       } else {
         if (debug && tracked)
@@ -275,12 +371,38 @@ export class HookEventHandler {
         console.log(
           `[Pixel Agents] Hook: ${eventName} confirmed external session ${event.session_id.slice(0, 8)}..., notifying host`,
         );
+      const pendingProvider = pending.providerId
+        ? this.providerFor(pending.providerId)
+        : this.provider;
       this.lifecycleCallbacks.onExternalSessionDetected?.(
         pending.sessionId,
         pending.transcriptPath,
         pending.cwd,
+        this.originOf(pendingProvider, normalized.process ?? pending.process),
       );
       // Re-process this event now that the agent exists
+      this.handleEvent(_providerId, event);
+      return;
+    }
+
+    // A hooks-only session is adopted from any of its events: its SessionStart
+    // may predate this server (a restart, a window opened later) and nothing
+    // else would ever surface it. SessionEnd ends what was never shown.
+    if (
+      provider.hooksOnly &&
+      normEvent.kind !== 'sessionEnd' &&
+      this.findAgentId(event.session_id) === undefined
+    ) {
+      const cwd = normalized.where?.cwd;
+      if (!cwd) return;
+      this.lifecycleCallbacks.onExternalSessionDetected?.(
+        event.session_id,
+        undefined,
+        cwd,
+        this.originOf(provider, normalized.process),
+      );
+      // Declined (another project): nothing more to do.
+      if (this.findAgentId(event.session_id) === undefined) return;
       this.handleEvent(_providerId, event);
       return;
     }
@@ -329,6 +451,9 @@ export class HookEventHandler {
     // whether that is news (a new folder: it moved itself into or out of a
     // worktree), cheaply when it isn't.
     if (normalized.where) this.lifecycleCallbacks.onSessionSeen?.(agentId, normalized.where);
+    if (agent.hooksOnly && normalized.process) {
+      this.lifecycleCallbacks.onSessionProcess?.(agentId, normalized.process);
+    }
 
     // Dispatch on normalized AgentEvent.kind, not raw hook event names.
     // The TeammateIdle / TaskCompleted hooks normalize to `subagentTurnEnd` -- both
@@ -337,16 +462,18 @@ export class HookEventHandler {
       case 'sessionEnd':
         return this.handleSessionEnd(normEvent, agent, agentId);
       case 'toolStart':
-        return this.handlePreToolUse(normEvent, agent, agentId);
+        return this.handlePreToolUse(provider, normEvent, agent, agentId);
+      case 'toolActivity':
+        return this.handleToolActivity(provider, normEvent, agent, agentId);
       case 'toolEnd':
         // Both PostToolUse and PostToolUseFailure normalize to toolEnd. Distinguishing
         // them inside handlers would require extra info; the existing behavior was
         // identical for both (agentToolDone + clear currentHookToolId), so one branch suffices.
         return this.handlePostToolUse(normEvent, agent, agentId);
       case 'subagentStart':
-        return this.provider.team ? this.handleSubagentStart(event, agent, agentId) : undefined;
+        return provider.team ? this.handleSubagentStart(event, agent, agentId) : undefined;
       case 'subagentEnd':
-        return this.provider.team ? this.handleSubagentStop(normEvent, agent, agentId) : undefined;
+        return provider.team ? this.handleSubagentStop(normEvent, agent, agentId) : undefined;
       case 'permissionRequest':
         // Handles BOTH the PermissionRequest hook AND the Notification(permission_prompt)
         // hook -- normalizeHookEvent collapses them into one event kind.
@@ -359,7 +486,7 @@ export class HookEventHandler {
         // Handles TeammateIdle AND TaskCompleted -- both normalize here. The normalized
         // `reason` field discriminates; the team-provider's extractTeammateNameFromEvent(raw)
         // still routes to the specific teammate. (TaskCreated normalizes to null in the provider.)
-        if (!this.provider.team) return;
+        if (!provider.team) return;
         if (normEvent.reason === 'completed') {
           return this.handleTaskCompleted(event, agentId);
         }
@@ -417,13 +544,14 @@ export class HookEventHandler {
    * This just ensures the character starts animating without waiting for the 500ms JSONL poll.
    */
   private handlePreToolUse(
+    provider: HookProvider,
     normEvent: Extract<AgentEvent, { kind: 'toolStart' }>,
     agent: AgentState,
     agentId: number,
   ): void {
     const toolName = normEvent.toolName;
     const toolInput = (normEvent.input as Record<string, unknown> | undefined) ?? {};
-    const status = this.provider.formatToolStatus(toolName, toolInput);
+    const status = provider.formatToolStatus(toolName, toolInput);
     const hookToolId = normEvent.toolId;
 
     // Track for PostToolUse/SubagentStart correlation (always, even if suppressed below).
@@ -432,7 +560,7 @@ export class HookEventHandler {
     agent.currentHookToolId = hookToolId;
     agent.currentHookToolName = toolName;
     agent.currentHookIsTeammateSpawn =
-      this.provider.team?.isTeammateSpawnCall(toolName, toolInput) ?? false;
+      provider.team?.isTeammateSpawnCall(toolName, toolInput) ?? false;
 
     // When a lead has inline teammates, hook tool events are ambiguous (could be
     // from the lead or any teammate -- they share session_id). Suppress hook-originated
@@ -458,6 +586,39 @@ export class HookEventHandler {
         toolName,
       });
     }
+    this.agents.setAgentStatus(agentId, { active: true });
+  }
+
+  /**
+   * Handle a tool call reported after it ran (a CLI hooked without pre-tool
+   * events). The agent is working: the call is shown as its current activity
+   * and stays so until the next one or the turn's end, which closes the
+   * previous row — so the character keeps the latest status between calls
+   * instead of flickering idle.
+   */
+  private handleToolActivity(
+    provider: HookProvider,
+    normEvent: Extract<AgentEvent, { kind: 'toolActivity' }>,
+    agent: AgentState,
+    agentId: number,
+  ): void {
+    cancelWaitingTimer(agentId, this.waitingTimers);
+    cancelPermissionTimer(agentId, this.permissionTimers);
+    agent.permissionSent = false;
+    agent.hadToolsInTurn = true;
+    const previous = agent.currentHookToolId;
+    if (previous && previous !== normEvent.toolId) {
+      this.agents.broadcast({ type: 'agentToolDone', id: agentId, toolId: previous });
+    }
+    agent.currentHookToolId = normEvent.toolId;
+    agent.currentHookToolName = normEvent.toolName;
+    this.agents.broadcast({
+      type: 'agentToolStart',
+      id: agentId,
+      toolId: normEvent.toolId,
+      status: provider.formatToolStatus(normEvent.toolName, normEvent.input ?? {}),
+      toolName: normEvent.toolName,
+    });
     this.agents.setAgentStatus(agentId, { active: true });
   }
 

@@ -28,6 +28,13 @@ export function pathsMatch(left: string, right: string): boolean {
   return toPathKey(left) === toPathKey(right);
 }
 
+/** True when `p` is `folder` or inside it (case-insensitive on Windows). */
+export function isInsideFolder(folder: string, p: string): boolean {
+  if (!folder || !p) return false;
+  const rel = path.relative(toPathKey(folder), toPathKey(p));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
 /**
  * A path with its symlinks resolved, as far as the disk goes: the realpath of
  * its deepest existing ancestor, with the rest appended. So a folder that is

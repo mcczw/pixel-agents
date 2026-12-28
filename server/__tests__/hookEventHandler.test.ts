@@ -695,6 +695,7 @@ describe('HookEventHandler', () => {
       'ext-sess',
       '/projects/test/ext-sess.jsonl',
       '/projects/test',
+      expect.objectContaining({ providerId: 'claude', hooksOnly: false }),
     );
     // Stop was re-processed after agent creation
     const agent = agents.get(2);
@@ -840,6 +841,7 @@ describe('HookEventHandler', () => {
       'no-transcript-sess',
       undefined,
       '/projects/test',
+      expect.objectContaining({ providerId: 'claude' }),
     );
   });
 

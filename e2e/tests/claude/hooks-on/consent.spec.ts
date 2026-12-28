@@ -30,7 +30,9 @@ import { getSettingChecked, setSettings } from '../../../helpers/webview';
 const NO_CONSENT_CONFIG = {
   vscode: { agentLabel: E2E_AGENT_LABEL, showHostDirectories: true },
   standalone: { agentLabel: E2E_AGENT_LABEL, showHostDirectories: true },
-  // hooksConsent deliberately absent -> parses to unanswered -> dialog shows.
+  // Claude's consent deliberately absent -> parses to unanswered -> dialog shows.
+  // Cursor and Grok answered, so the tour asks about Claude alone.
+  hooksConsent: { cursor: 'declined', grok: 'declined' },
   // The Pixel Office MCP ask is unanswered too: a fresh install has answered
   // nothing, and an answered one would make the Intro greet a returning user.
 };
@@ -514,7 +516,7 @@ test.describe('Hooks consent gate / toggle-off failure', () => {
   test.use({
     seedConfig: {
       vscode: { agentLabel: E2E_AGENT_LABEL, showHostDirectories: true },
-      hooksConsent: { claude: 'granted' },
+      hooksConsent: { claude: 'granted', cursor: 'declined', grok: 'declined' },
       officeMcpConsent: 'declined',
     },
   });

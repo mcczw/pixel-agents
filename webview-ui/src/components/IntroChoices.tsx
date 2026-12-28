@@ -6,7 +6,8 @@ import { IntroOption, IntroOptions, IntroPanel } from './IntroOptions.js';
 import { Checkbox } from './ui/Checkbox.js';
 import { ReadMoreButton, TermsModal } from './ui/ReadMore.js';
 
-export type IntroChoiceId = 'usage' | 'hooks' | 'mcp';
+/** `hooks:<providerId>`: live updates for a provider other than the tour's own ask. */
+export type IntroChoiceId = 'usage' | 'hooks' | 'mcp' | `hooks:${string}`;
 
 export interface IntroChoiceOption {
   id: IntroChoiceId;
