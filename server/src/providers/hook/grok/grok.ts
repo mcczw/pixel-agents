@@ -10,6 +10,7 @@
  */
 
 import type { AgentEvent, HookProvider } from '../../../../../core/src/provider.js';
+import { nativeHookPath } from '../shared/hookPaths.js';
 import { hookProcessOf } from '../shared/hookPayload.js';
 import { activityToolName, formatToolStatus, readingToolNames } from '../shared/toolStatus.js';
 import {
@@ -33,7 +34,8 @@ function str(raw: Record<string, unknown>, ...keys: string[]): string | undefine
 }
 
 function cwdOf(raw: Record<string, unknown>): string | undefined {
-  return str(raw, 'cwd', 'workspaceRoot', 'workspace_root');
+  const cwd = str(raw, 'cwd', 'workspaceRoot', 'workspace_root');
+  return cwd === undefined ? undefined : nativeHookPath(cwd);
 }
 
 /** A Notification that wants the user: an approval or a question. Grok's

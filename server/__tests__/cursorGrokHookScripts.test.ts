@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { hookShellCommand } from '../src/providers/hook/shared/hookRuntime.js';
 import { removeTempDir } from './helpers/removeTempDir.js';
 
 const DIST = path.join(__dirname, '../../dist/hooks');
@@ -35,6 +36,35 @@ function run(
     child.stdin.end(stdin);
   });
 }
+
+/** Run a hook command line the way Cursor does on Linux and macOS, with no node on PATH. */
+function runShell(
+  command: string,
+  stdin: string,
+): Promise<{ code: number | null; stdout: string }> {
+  return new Promise((resolve) => {
+    const env: NodeJS.ProcessEnv = { ...process.env, HOME: tmpBase, USERPROFILE: tmpBase };
+    delete env.GROK_HOOK_EVENT;
+    env.PATH = '/usr/bin:/bin';
+    const child = spawn('/bin/sh', ['-c', command], { env, stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = '';
+    child.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
+    child.on('close', (code) => resolve({ code, stdout }));
+    child.stdin.end(stdin);
+  });
+}
+
+/** An editor's Electron binary, when the e2e setup downloaded VS Code. */
+const ELECTRON = (() => {
+  const root = path.join(__dirname, '../../.vscode-test');
+  try {
+    const dir = fs.readdirSync(root).find((d) => d.startsWith('vscode-linux-'));
+    const bin = dir && path.join(root, dir, 'code');
+    return bin && fs.existsSync(bin) ? bin : undefined;
+  } catch {
+    return undefined;
+  }
+})();
 
 beforeEach(async () => {
   tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'pxl-cg-hooks-'));
@@ -110,6 +140,49 @@ describe('cursor-hook.js', () => {
     expect(stdout.trim()).toBe('{}');
     expect(received).toHaveLength(0);
   });
+
+  itBuilt('forwards a payload behind a UTF-8 byte order mark (Cursor on Windows)', async () => {
+    const { code } = await run(
+      CURSOR_HOOK,
+      '\uFEFF' + JSON.stringify({ conversation_id: 'bom-1', hook_event_name: 'stop' }),
+    );
+    expect(code).toBe(0);
+    expect(received.map((r) => r.body.session_id)).toEqual(['bom-1']);
+  });
+
+  itBuilt('runs from the installed command with no node on PATH', async () => {
+    const command = hookShellCommand(
+      CURSOR_HOOK,
+      { kind: 'program', path: process.execPath, electron: false },
+      'linux',
+    );
+    const { code, stdout } = await runShell(
+      command,
+      JSON.stringify({ conversation_id: 'np-1', hook_event_name: 'stop' }),
+    );
+    expect(code).toBe(0);
+    expect(stdout.trim()).toBe('{}');
+    expect(received.map((r) => r.body.session_id)).toEqual(['np-1']);
+  });
+
+  it.skipIf(!fs.existsSync(CURSOR_HOOK) || !ELECTRON)(
+    "runs under an editor's Electron binary as Node (ELECTRON_RUN_AS_NODE)",
+    async () => {
+      const command = hookShellCommand(
+        CURSOR_HOOK,
+        { kind: 'program', path: ELECTRON as string, electron: true },
+        'linux',
+      );
+      const { code, stdout } = await runShell(
+        command,
+        '\uFEFF' + JSON.stringify({ conversation_id: 'el-1', hook_event_name: 'stop' }),
+      );
+      expect(code).toBe(0);
+      expect(stdout.trim()).toBe('{}');
+      expect(received.map((r) => r.body.session_id)).toEqual(['el-1']);
+    },
+    20_000,
+  );
 });
 
 describe('grok-hook.js', () => {

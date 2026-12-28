@@ -163,4 +163,85 @@ describe('grokHookInstaller', () => {
     expect(fs.readFileSync(grok.grokHooksPath(), 'utf-8')).toBe('{"hooks":{"Stop":[]}}');
     expect(grok.areHooksInstalled()).toBe(false);
   });
+
+  it("runs the server's own runtime with no shell when there is no node", async () => {
+    const savedPath = process.env.PATH;
+    process.env.PATH = '';
+    try {
+      await grok.installHooks();
+    } finally {
+      process.env.PATH = savedPath;
+    }
+    const def = JSON.parse(fs.readFileSync(grok.grokHooksPath(), 'utf-8')).hooks.Stop[0].hooks[0];
+    expect(def).toEqual({
+      type: 'command',
+      command: process.execPath,
+      args: [path.join(tmpBase, '.pixel-agents', 'hooks', 'grok-hook.js')],
+      timeout: 5,
+    });
+    expect(grok.areHooksInstalled()).toBe(true);
+    // With node back on PATH the next start rewrites the file to `node "<script>"`.
+    await grok.installHooks();
+    expect(
+      JSON.parse(fs.readFileSync(grok.grokHooksPath(), 'utf-8')).hooks.Stop[0].hooks[0].command,
+    ).toMatch(/^node "/);
+  });
+
+  it("removes a file written on Windows with the editor's runtime", async () => {
+    fs.mkdirSync(grok.grokHooksDir(), { recursive: true });
+    fs.writeFileSync(
+      grok.grokHooksPath(),
+      JSON.stringify({
+        hooks: {
+          Stop: [
+            {
+              hooks: [
+                {
+                  type: 'command',
+                  command: 'C:\\Program Files\\cursor\\Cursor.exe',
+                  args: ['C:\\Users\\Me\\.pixel-agents\\hooks\\grok-hook.js'],
+                  env: { ELECTRON_RUN_AS_NODE: '1' },
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    expect(grok.areHooksInstalled()).toBe(true);
+    await grok.uninstallHooks();
+    expect(fs.existsSync(grok.grokHooksPath())).toBe(false);
+  });
+});
+
+describe('Cursor hooks without node', () => {
+  it("installs the server's own runtime, and replaces it once node is on PATH", async () => {
+    const savedPath = process.env.PATH;
+    process.env.PATH = '';
+    try {
+      await cursor.installHooks();
+    } finally {
+      process.env.PATH = savedPath;
+    }
+    const script = path.join(tmpBase, '.pixel-agents', 'hooks', 'cursor-hook.js');
+    expect(readCursorHooks().hooks.stop).toEqual([
+      { command: `"${process.execPath}" "${script}"`, timeout: 5 },
+    ]);
+    expect(cursor.areHooksInstalled()).toBe(true);
+    await cursor.installHooks();
+    expect(readCursorHooks().hooks.stop).toEqual([{ command: ourCursorCommand(), timeout: 5 }]);
+  });
+
+  it('takes the Windows PowerShell entries for ours, and keeps the user hooks beside them', async () => {
+    const windows =
+      "$env:ELECTRON_RUN_AS_NODE='1'; & 'C:\\Users\\Me\\AppData\\Local\\Programs\\cursor\\Cursor.exe' " +
+      "'C:\\Users\\Me\\.pixel-agents\\hooks\\cursor-hook.js'";
+    writeCursorHooks({
+      version: 1,
+      hooks: { stop: [{ command: './notify.ps1' }, { command: windows, timeout: 5 }] },
+    });
+    expect(cursor.areHooksInstalled()).toBe(true);
+    await cursor.uninstallHooks();
+    expect(readCursorHooks().hooks).toEqual({ stop: [{ command: './notify.ps1' }] });
+  });
 });

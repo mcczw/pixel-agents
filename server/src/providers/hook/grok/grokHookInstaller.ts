@@ -12,7 +12,8 @@ import * as path from 'path';
 
 import { HOOK_SCRIPTS_DIR } from '../../../constants.js';
 import { bundledScriptPath } from '../claude/bundledScripts.js';
-import { commandRunsScript } from '../claude/commandIdentity.js';
+import { chooseHookRuntime, hookProgramHandler, runsHookScript } from '../shared/hookRuntime.js';
+import { renameWithRetry } from '../shared/renameWithRetry.js';
 import {
   GROK_HOOK_EVENTS,
   GROK_HOOK_SCRIPT_NAME,
@@ -34,10 +35,10 @@ const HOOK_PATH_SUFFIX = `/${HOOK_SCRIPTS_DIR}/${GROK_HOOK_SCRIPT_NAME}`;
 
 /** The file's content: every event runs our script, unmatched (all tools). */
 export function grokHooksFileContent(): Record<string, unknown> {
-  const command = `node "${bundledScriptPath(GROK_HOOK_SCRIPT_NAME)}"`;
+  const handler = hookProgramHandler(bundledScriptPath(GROK_HOOK_SCRIPT_NAME), chooseHookRuntime());
   const hooks: Record<string, unknown> = {};
   for (const event of GROK_HOOK_EVENTS) {
-    hooks[event] = [{ hooks: [{ type: 'command', command, timeout: GROK_HOOK_TIMEOUT_S }] }];
+    hooks[event] = [{ hooks: [{ type: 'command', ...handler, timeout: GROK_HOOK_TIMEOUT_S }] }];
   }
   return { hooks };
 }
@@ -57,13 +58,7 @@ function isOurFile(raw: string): boolean {
       Array.isArray(groups) &&
       groups.some((group) => {
         const defs = (group as { hooks?: unknown } | null)?.hooks;
-        return (
-          Array.isArray(defs) &&
-          defs.some((def) => {
-            const command = (def as { command?: unknown } | null)?.command;
-            return typeof command === 'string' && commandRunsScript(command, [HOOK_PATH_SUFFIX]);
-          })
-        );
+        return Array.isArray(defs) && defs.some((def) => runsHookScript(def, HOOK_PATH_SUFFIX));
       }),
   );
 }
@@ -98,7 +93,7 @@ export async function installHooks(): Promise<void> {
   fs.mkdirSync(path.dirname(hooksPath), { recursive: true, mode: 0o700 });
   try {
     fs.writeFileSync(tmpPath, next, { mode: 0o600 });
-    fs.renameSync(tmpPath, hooksPath);
+    await renameWithRetry(tmpPath, hooksPath);
   } catch (e) {
     fs.rmSync(tmpPath, { force: true });
     throw e;

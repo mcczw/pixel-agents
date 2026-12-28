@@ -13,7 +13,7 @@ import * as fs from 'fs';
 
 import { HOOK_API_PREFIX } from '../../../constants.js';
 import { liveServers, postToServer } from '../claude/hooks/serverRegistry.js';
-import { prepareHookPayload } from './hookPayload.js';
+import { hookSessionIdOf, parseHookInput, prepareHookPayload } from './hookPayload.js';
 import { ownAncestorPids } from './processAncestry.js';
 
 const HOOK_POST_TIMEOUT_MS = 2000;
@@ -28,23 +28,19 @@ export interface ForwardHookOptions {
 }
 
 async function readStdin(): Promise<string> {
-  let input = '';
-  for await (const chunk of process.stdin) input += chunk;
-  return input;
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : (chunk as Buffer));
+  }
+  return Buffer.concat(chunks).toString('utf-8');
 }
 
 async function forward(options: ForwardHookOptions): Promise<void> {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(await readStdin());
-  } catch {
-    return;
-  }
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return;
-  const payload = raw as Record<string, unknown>;
+  const payload = parseHookInput(await readStdin());
+  if (!payload) return;
   if (options.skip?.(payload)) return;
   const body = prepareHookPayload(payload, {
-    ancestorPids: ownAncestorPids(),
+    ancestorPids: ownAncestorPids(hookSessionIdOf(payload)),
     termProgram: process.env.TERM_PROGRAM,
   });
   if (!body) return;
