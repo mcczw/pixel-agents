@@ -25,6 +25,7 @@ import { claudeTeamProvider } from './claudeTeamProvider.js';
 import { claudeUsageBridge } from './claudeUsageBridge.js';
 import { CONSENT_DISCLOSURE, CONSENT_INSTALL_HEADLINE, CONSENT_SUMMARY } from './consentCopy.js';
 import {
+  CLAUDE_HOOK_SCRIPT_NAME,
   CLAUDE_LARGE_CONTEXT_WINDOW,
   CLAUDE_SMALL_CONTEXT_MODEL_PATTERN,
   CLAUDE_SMALL_CONTEXT_WINDOW,
@@ -507,6 +508,7 @@ export const claudeProvider: HookProvider = {
   protocolVersion: 1,
 
   normalizeHookEvent,
+  hookScriptName: CLAUDE_HOOK_SCRIPT_NAME,
 
   installHooks,
   uninstallHooks,

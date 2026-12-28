@@ -1,3 +1,4 @@
+import type { HookProcessInfo } from '../../core/src/provider.js';
 import { HOOK_EVENT_BUFFER_MS } from './constants.js';
 
 /** Pending external session info (waiting for confirmation event before creating agent). */
@@ -6,6 +7,10 @@ export interface PendingExternalSession {
   /** Transcript file path. Undefined for providers without transcripts (OpenCode, Copilot). */
   transcriptPath: string | undefined;
   cwd: string;
+  /** The provider whose SessionStart this was (undefined = the runtime's default). */
+  providerId?: string;
+  /** The process the SessionStart hook ran under, when its script reported it. */
+  process?: HookProcessInfo;
 }
 
 /** An event waiting to be dispatched once its agent registers. */
@@ -63,6 +68,11 @@ export class SessionRouter {
 
   hasPending(sessionId: string): boolean {
     return this.pendingSessions.has(sessionId);
+  }
+
+  /** The pending session, left pending. */
+  peekPending(sessionId: string): PendingExternalSession | undefined {
+    return this.pendingSessions.get(sessionId);
   }
 
   discardPending(sessionId: string): void {

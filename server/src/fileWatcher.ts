@@ -1078,6 +1078,8 @@ export function adoptExternalSessionFromHook(
 
   persistAgents: () => void,
   onAgentCreated?: (agent: AgentState) => void,
+  /** A hooks-only agent's provider, and the label it is shown with. */
+  origin?: { providerId: string; nickname?: string },
 ): void {
   if (transcriptPath) {
     // File-based provider (Claude, Codex): adopt with JSONL file watching
@@ -1142,6 +1144,7 @@ export function adoptExternalSessionFromHook(
       directoryName,
       worktree: located?.worktree,
       cwd: cwd || undefined,
+      ...(origin ? { providerId: origin.providerId, nickname: origin.nickname } : {}),
     });
     assignPaletteIfNeeded(agent, agents);
     agents.set(id, agent);
@@ -1574,6 +1577,9 @@ export function startStaleExternalAgentCheck(
 
     for (const [id, agent] of agents) {
       if (!agent.isExternal) continue;
+      // No transcript to go stale: its own provider's SessionEnd (or its
+      // terminal closing) ends it, whatever the Claude hooks setting.
+      if (agent.hooksOnly) continue;
 
       // Only despawn if the JSONL file has been deleted from disk.
       // Inactive external agents stay alive so they can resume when

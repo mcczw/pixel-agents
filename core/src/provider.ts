@@ -25,6 +25,16 @@ export type AgentEvent =
     }
   | { kind: 'toolEnd'; toolId: string }
   | {
+      /** A tool call that already ran, from a CLI hooked only after its tools
+       *  (no pre-tool hook is installed, so the office can never gate one):
+       *  the agent is mid-turn, and this is the last thing it did. Shown as
+       *  the agent's current tool until the next activity or its turn ends. */
+      kind: 'toolActivity';
+      toolId: string;
+      toolName: string;
+      input?: unknown;
+    }
+  | {
       kind: 'turnEnd';
       /** True when the turn ended because the agent went idle waiting on the
        *  user (Claude's Notification(idle_prompt)) rather than simply finishing
@@ -94,6 +104,19 @@ export interface SessionWhereabouts {
 }
 
 // ── Account usage (plan rate limits) ──────────────────────────
+
+/**
+ * The process a hook ran under, as the office's own hook script reports it:
+ * how a hooks-only session is tied to the terminal it runs in (a terminal's
+ * shell is one of the hook's ancestors) and told apart from a session no
+ * terminal started (a Cursor desktop chat).
+ */
+export interface HookProcessInfo {
+  /** The hook process's ancestors, nearest first (its CLI, the shell…). */
+  ancestorPids: number[];
+  /** `TERM_PROGRAM` in the hook's environment: set when a terminal started the CLI. */
+  termProgram?: string;
+}
 
 /** The account's plan limits as one report states them (windows on the wire
  *  type, `UsageWindow`). Each window may be absent on its own. */
@@ -259,7 +282,21 @@ export interface HookProvider {
     /** Where the session runs as of this event (every event, not only
      *  sessionStart): how the runtime notices an agent that moved. */
     where?: SessionWhereabouts;
+    /** The process the hook ran under, when the hook script reported it. */
+    process?: HookProcessInfo;
   } | null;
+
+  /** The script installHooks' entries run, shipped as `dist/hooks/<name>` and
+   *  copied to ~/.pixel-agents/hooks/ before every install. Undefined = the
+   *  provider installs no script of ours. */
+  readonly hookScriptName?: string;
+  /** This CLI's sessions are followed by hooks alone: no transcript is read,
+   *  and a session is adopted from any of its events (a restart or a missed
+   *  SessionStart must not leave it unseen). */
+  readonly hooksOnly?: boolean;
+  /** Only a session started from a terminal is adopted (Cursor: the same
+   *  hooks fire for the desktop app's chats, which are not shown). */
+  readonly terminalSessionsOnly?: boolean;
 
   /** Install hook scripts that POST to our server. */
   installHooks(serverUrl: string, authToken: string): Promise<void>;

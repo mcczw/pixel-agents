@@ -12,7 +12,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { HookProvider, SessionWhereabouts } from '../../core/src/provider.js';
+import type { HookProcessInfo, HookProvider, SessionWhereabouts } from '../../core/src/provider.js';
 import { AgentMoves } from './agentMoves.js';
 import { isPersistedSpawnChild, restoredAgentInit } from './agentPersistence.js';
 import { createAgentState } from './agentState.js';
@@ -39,7 +39,7 @@ import {
   startFileWatching,
   startStaleExternalAgentCheck,
 } from './fileWatcher.js';
-import type { HookEvent } from './hookEventHandler.js';
+import type { HookEvent, SessionOrigin } from './hookEventHandler.js';
 import { HookEventHandler } from './hookEventHandler.js';
 import { assignPaletteIfNeeded } from './paletteAssigner.js';
 import { PathSet, pathsMatch } from './pathKey.js';
@@ -55,6 +55,19 @@ import {
   setTeamSwitchCallback,
 } from './transcriptParser.js';
 import type { AgentState } from './types.js';
+
+/**
+ * What only the adapter knows about a hooks-only session (Cursor CLI, Grok):
+ * which of its terminals the session runs in, and whether a folder is one of
+ * its own. Absent = no terminals, and only Watch All Sessions or a tracked
+ * project dir shows such a session.
+ */
+export interface HooksOnlySessionHost {
+  /** The terminal whose shell is among the hook process's ancestors. */
+  terminalFor?(process: HookProcessInfo | undefined): AgentState['terminalRef'];
+  /** Whether a session running in `cwd` belongs to this office (one of its folders). */
+  isOwnFolder?(cwd: string): boolean;
+}
 
 /** Callbacks that adapters register for platform-specific behavior. */
 export interface RuntimeLifecycleCallbacks {
@@ -92,12 +105,20 @@ export class AgentRuntime {
   readonly subagentWatch: SubagentWatch;
   private hookEventHandler: HookEventHandler;
   private lifecycleCallbacks: RuntimeLifecycleCallbacks = {};
+  private hooksOnlyHost: HooksOnlySessionHost = {};
   /** Follows agents whose sessions move (EnterWorktree / ExitWorktree). */
   private readonly moves: AgentMoves;
 
+  /**
+   * @param provider the provider whose transcripts are scanned and whose
+   *   teams are followed (Claude Code).
+   * @param otherProviders hooks-only providers whose events are routed too
+   *   (Cursor CLI, Grok): their sessions come from hooks alone.
+   */
   constructor(
     private readonly store: AgentStateStore,
     private readonly provider: HookProvider,
+    otherProviders: readonly HookProvider[] = [],
   ) {
     // Wire module-level dependencies
     setDismissalTracker(this.dismissalTracker);
@@ -168,14 +189,18 @@ export class AgentRuntime {
       store,
       this.waitingTimers,
       this.permissionTimers,
-      provider,
+      [provider, ...otherProviders.filter((p) => p.id !== provider.id)],
       new SessionRouter(),
       this.watchAllSessions,
     );
 
     // Wire hook lifecycle callbacks to shared agent operations
     this.hookEventHandler.setLifecycleCallbacks({
-      onExternalSessionDetected: (sessionId, transcriptPath, cwd) => {
+      onExternalSessionDetected: (sessionId, transcriptPath, cwd, origin) => {
+        if (origin?.hooksOnly && !transcriptPath) {
+          this.adoptHooksOnlySession(sessionId, cwd, origin);
+          return;
+        }
         const projectDir = transcriptPath ? path.dirname(transcriptPath) : cwd;
         // Teammate session of a tracked lead? Attach it as a teammate character
         // instead of adopting a generic external agent -- and regardless of the
@@ -285,6 +310,11 @@ export class AgentRuntime {
         this.removeTeammate(teammateAgentId, 'hooks');
       },
       onSessionSeen: (agentId, where) => this.relocateAgent(agentId, where),
+      onSessionProcess: (agentId, process) => {
+        const agent = this.store.get(agentId);
+        if (!agent || agent.terminalRef) return;
+        agent.terminalRef = this.hooksOnlyHost.terminalFor?.(process);
+      },
       onSessionEnd: (agentId) => {
         const agent = this.store.get(agentId);
         if (!agent) return;
@@ -306,6 +336,58 @@ export class AgentRuntime {
   /** Register adapter-specific lifecycle callbacks. */
   setLifecycleCallbacks(callbacks: RuntimeLifecycleCallbacks): void {
     this.lifecycleCallbacks = callbacks;
+  }
+
+  /** Register what the adapter knows about hooks-only sessions (terminals, folders). */
+  setHooksOnlySessionHost(host: HooksOnlySessionHost): void {
+    this.hooksOnlyHost = host;
+  }
+
+  /**
+   * Show a hooks-only session (Cursor CLI, Grok) — or decline it. Shown when
+   * it runs in one of the adapter's terminals, in one of its folders, or
+   * anywhere under Watch All Sessions; a provider whose hooks also fire for a
+   * desktop app (Cursor) is shown only from a terminal.
+   */
+  private adoptHooksOnlySession(sessionId: string, cwd: string, origin: SessionOrigin): void {
+    const terminal = this.hooksOnlyHost.terminalFor?.(origin.process);
+    const fromTerminal = terminal !== undefined || Boolean(origin.process?.termProgram);
+    if (origin.terminalSessionsOnly && !fromTerminal) {
+      console.log(
+        `[Pixel Agents] Hook: ${origin.providerId} session ${sessionId.slice(0, 8)}... not adopted (not started from a terminal)`,
+      );
+      return;
+    }
+    const tracked =
+      terminal !== undefined ||
+      this.watchAllSessions.current ||
+      this.hooksOnlyHost.isOwnFolder?.(cwd) === true ||
+      isTrackedProjectDir(cwd);
+    if (!tracked) {
+      console.log(
+        `[Pixel Agents] Hook: ${origin.providerId} session ${sessionId.slice(0, 8)}... not adopted ` +
+          `(folder not in this office, Watch All Sessions off)`,
+      );
+      return;
+    }
+    adoptExternalSessionFromHook(
+      sessionId,
+      undefined,
+      cwd,
+      this.knownJsonlFiles,
+      this.store.nextAgentId,
+      this.store,
+      this.fileWatchers,
+      this.pollingTimers,
+      this.waitingTimers,
+      this.permissionTimers,
+      () => this.store.persist(),
+      (agent) => {
+        agent.terminalRef = terminal;
+        this.registerAgent(agent.sessionId, agent.id);
+      },
+      { providerId: origin.providerId, nickname: origin.displayName },
+    );
   }
 
   // ── Hook event routing ──

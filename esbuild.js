@@ -56,11 +56,17 @@ function copyWardrobeArt() {
  * Produces a self-contained CJS file with shebang for Claude Code to execute.
  */
 function buildHooks() {
-  const hooksDir = path.join(__dirname, 'server', 'src', 'providers', 'hook', 'claude', 'hooks');
-  // The hook script, and the status line bridge (Settings → Usage Bars).
-  const entries = ['claude-hook.ts', 'claude-statusline.ts']
-    .map((name) => path.join(hooksDir, name))
-    .filter((entry) => fs.existsSync(entry));
+  const providersDir = path.join(__dirname, 'server', 'src', 'providers', 'hook');
+  // Each provider's hook script, and Claude's status line bridge (Settings →
+  // Usage Bars). Named entries: all land flat in dist/hooks/.
+  const entries = [
+    ['claude-hook', 'claude/hooks/claude-hook.ts'],
+    ['claude-statusline', 'claude/hooks/claude-statusline.ts'],
+    ['cursor-hook', 'cursor/hooks/cursor-hook.ts'],
+    ['grok-hook', 'grok/hooks/grok-hook.ts'],
+  ]
+    .map(([out, rel]) => ({ out, in: path.join(providersDir, rel) }))
+    .filter((entry) => fs.existsSync(entry.in));
   if (entries.length === 0) return;
   require('esbuild').buildSync({
     entryPoints: entries,
