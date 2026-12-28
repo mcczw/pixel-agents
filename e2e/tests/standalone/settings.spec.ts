@@ -408,10 +408,11 @@ test.describe('Standalone / Settings window', () => {
     await expect(
       settingsRow(help, 'Replay the Intro').getByRole('button', { name: 'Replay the Intro' }),
     ).toHaveText('Replay');
-    // This office declined the Pixel Office MCP: the tutorial's row says why it cannot start.
+    // No Claude Code on this machine, so the tour is the checklist and does not
+    // need the Pixel Office MCP this office declined. Replay stays available.
     const tutorial = settingsRow(help, 'Replay the Tutorial');
-    await expect(tutorial.getByTestId('tutorial-unavailable')).not.toBeEmpty();
-    await expect(tutorial.getByRole('button', { name: 'Replay the Tutorial' })).toBeDisabled();
+    await expect(tutorial.getByTestId('tutorial-unavailable')).toHaveCount(0);
+    await expect(tutorial.getByRole('button', { name: 'Replay the Tutorial' })).toBeEnabled();
 
     const about = await openSettingsCategory(settingsWindow(page), 'about');
     await expect(about.locator('[data-testid="settings-row"]')).toHaveCount(0);
@@ -452,7 +453,7 @@ test.describe('Standalone / Settings window, the Intro replayed', () => {
   // The mock CLI answers the Intro's sign-in check (signed in), whatever this machine has installed.
   test.use({ standaloneOptions: { mockClaude: true } });
 
-  test('a replayed Intro closes at any step, on its x and on Escape, and changes nothing @area:standalone', async ({
+  test('a replayed Intro closes at any step, on its x and on Escape, and answers nothing @area:standalone', async ({
     page,
     standalone,
   }) => {
@@ -499,10 +500,16 @@ test.describe('Standalone / Settings window, the Intro replayed', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 
-    // Nothing was answered, so nothing changed.
-    expect(
+    // Closing the replay answers nothing. Walking to the choices records which
+    // tools were ticked, and leaves every other setting as it was.
+    const after = JSON.parse(
       fs.readFileSync(path.join(standalone.tmpHome, '.pixel-agents', 'config.json'), 'utf8'),
-    ).toBe(before);
+    ) as { introTools?: Record<string, boolean> };
+    const beforeConfig = JSON.parse(before) as { introTools?: Record<string, boolean> };
+    expect(after.introTools).toEqual({ claude: true, cursor: false, grok: false });
+    delete after.introTools;
+    delete beforeConfig.introTools;
+    expect(after).toEqual(beforeConfig);
   });
 });
 

@@ -58,6 +58,8 @@ export function TutorialReplayRow({
           <span data-testid="tutorial-unavailable">
             {status.unavailableReason ?? "The tutorial can't start here right now."}
           </span>
+        ) : status.selfGuided ? (
+          'A checklist of first steps in the office, ticked off as you do them.'
         ) : (
           'One of your characters shows you around the office, as a real Claude Code agent.'
         )

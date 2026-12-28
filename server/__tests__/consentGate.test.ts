@@ -36,6 +36,7 @@ describe('hooksConsentRequest — when to ask', () => {
       summary: CONSENT_SUMMARY,
       disclosure: CONSENT_DISCLOSURE,
       cliInstalled: expect.any(Boolean),
+      detected: expect.any(Boolean),
     });
   });
 

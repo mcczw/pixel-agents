@@ -277,7 +277,7 @@ test.describe('Hooks consent gate', () => {
 
     const dialog = await openConsentDialog(frame);
     // Mid-tour, past the welcome.
-    expect(await readIntro(dialog)).toMatch(/Pick what to turn on|only support Claude Code/);
+    expect(await readIntro(dialog)).toMatch(/Which tools do you use\?/);
 
     narrator.step('pressing Escape — no choice made');
     await expect(dialog.getByRole('button', { name: 'Close' })).toHaveCount(0);

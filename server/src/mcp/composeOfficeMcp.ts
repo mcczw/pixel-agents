@@ -22,6 +22,7 @@ import {
   userDirectoryDefaults,
   writeUserDirectories,
 } from '../directories.js';
+import { claudeGuideAvailable, recordIntroTools } from '../introTools.js';
 import type { AgentTerminals } from '../terminal/agentTerminals.js';
 import { Tutorial, type TutorialSurface } from '../tutorial/tutorial.js';
 import { GUIDE_FALLBACK_NAME, TUTORIAL_PREAPPROVED_TOOLS } from '../tutorial/tutorialCopy.js';
@@ -234,6 +235,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     },
     skills: facts.provider.skills,
     model: facts.provider.mostCapableModel,
+    guideAvailable: () => claudeGuideAvailable(facts.provider),
   });
   const closing = surface.close ? createClosing(facts, surface.close, terminals) : undefined;
   const launch = surface.launch;
@@ -300,6 +302,11 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
     },
 
     handleMessage(message, client, reply) {
+      if (message.type === 'introToolsResponse') {
+        // The tutorial's verdict follows the picks (a Claude Code Guide, or the checklist alone).
+        if (recordIntroTools(message.tools)) tutorial.broadcastStatus();
+        return true;
+      }
       if (tutorial.handleMessage(message, reply)) return true;
       return handleOfficeMcpMessage(message, {
         officeMcp,

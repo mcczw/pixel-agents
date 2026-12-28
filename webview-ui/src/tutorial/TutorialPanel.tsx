@@ -215,7 +215,11 @@ export function TutorialPanel({ run, onSkip, onQuit, rightInset, top }: Tutorial
           <div className="border-t-2 border-border pt-6 pb-6">
             {confirmQuit ? (
               <div className="flex flex-col gap-4">
-                <span className="text-xs">Quit the tutorial and close its session?</span>
+                <span className="text-xs">
+                  {run.agentId === 0
+                    ? 'Quit the tutorial?'
+                    : 'Quit the tutorial and close its session?'}
+                </span>
                 <div className="flex justify-end gap-6">
                   <Button variant="default" size="sm" onClick={() => setConfirmQuit(false)}>
                     Keep Playing

@@ -26,6 +26,7 @@ import type { AgentMcpAccess } from '../mcp/officeMcp.js';
 import type { AgentLaunchOutcome } from '../mcp/officeOperations.js';
 import { writeOnboardingPlugin } from './onboardingPlugin.js';
 import {
+  selfGuidedDisclosure,
   TUTORIAL_NICKNAME,
   tutorialBrief,
   tutorialDisclosure,
@@ -40,6 +41,9 @@ import {
   type TutorialProgressEvent,
 } from './tutorialProgress.js';
 import { questsSeen, type TutorialFacts } from './tutorialSightings.js';
+
+/** The `agentId` of a self-guided run: no agent (agent ids start at 1). */
+export const SELF_GUIDED = 0;
 
 /** The Guide's launch, as a surface runs it. */
 export interface TutorialLaunch {
@@ -99,6 +103,10 @@ export interface TutorialDeps {
   skills?: SkillPackaging;
   /** The model the Guide runs on (the provider's most capable), if it names one. */
   model?: string;
+  /** Whether a Guide can be launched now: Claude Code chosen in the Intro (or
+   *  never asked) and installed. False = the tutorial runs self-guided, the
+   *  checklist alone, and nothing is launched. Absent = a Guide, as before. */
+  guideAvailable?: () => boolean;
   /** What the user did for a quest that is done: the office's facts now seen
    *  against the run's start (the new characters, Directories, agents, or what
    *  changed in the layout), told to the Guide alone. */
@@ -175,14 +183,18 @@ export class Tutorial {
 
   statusMessage(): TutorialStatus {
     const where = this.deps.surface?.where();
-    const reason = this.unavailableReason(where);
+    const selfGuided = !this.guideAvailable();
+    const reason = selfGuided ? null : this.unavailableReason(where);
     const run = this.progress;
     return {
       type: 'tutorialStatus',
       available: reason === null,
       ...(reason !== null ? { unavailableReason: reason } : {}),
+      ...(selfGuided ? { selfGuided: true } : {}),
       headline: tutorialHeadline(),
-      disclosure: tutorialDisclosure(where?.ok ? where.directoryName : null),
+      disclosure: selfGuided
+        ? selfGuidedDisclosure()
+        : tutorialDisclosure(where?.ok ? where.directoryName : null),
       ...(run
         ? {
             run: {
@@ -245,6 +257,7 @@ export class Tutorial {
       };
     }
     if (this.starting) return { ok: false, reason: 'The tutorial is already starting.' };
+    if (!this.guideAvailable()) return this.startSelfGuided(palette);
     const surface = this.deps.surface;
     const reason = this.unavailableReason(surface?.where());
     if (reason !== null || !surface) return { ok: false, reason: reason ?? 'Unavailable.' };
@@ -292,7 +305,26 @@ export class Tutorial {
     const run = this.progress;
     if (!run) return;
     this.apply({ kind: 'ended' });
-    if (this.deps.store.has(run.agentId)) this.deps.surface?.close(run.agentId);
+    if (run.agentId !== SELF_GUIDED && this.deps.store.has(run.agentId)) {
+      this.deps.surface?.close(run.agentId);
+    }
+  }
+
+  /** Start a run with no Guide (agent 0): the checklist alone. */
+  private startSelfGuided(
+    palette: number | undefined,
+  ): { ok: true } | { ok: false; reason: string } {
+    this.baseline = this.deps.readFacts();
+    this.name = this.deps.guideName(palette);
+    this.toldDone = new Set();
+    this.doneFrom = new Map();
+    this.apply({ kind: 'started', agentId: SELF_GUIDED });
+    this.look();
+    return { ok: true };
+  }
+
+  private guideAvailable(): boolean {
+    return this.deps.guideAvailable?.() ?? true;
   }
 
   // ── The tool (tutorial) ───────────────────────────────────

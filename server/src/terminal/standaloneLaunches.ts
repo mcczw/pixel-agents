@@ -83,6 +83,13 @@ export async function launchIntoDirectory(
 ): Promise<LaunchOutcome> {
   const { store, ptyManager } = deps;
   const { directoryPath, palette } = request;
+  // Never start a shell only to have it say `claude` isn't recognized.
+  if (deps.provider.isCliInstalled?.() === false) {
+    return {
+      ok: false,
+      reason: `${deps.provider.displayName} isn't installed on this machine (its command isn't on PATH).`,
+    };
+  }
   const directory = directoryAt(directoryPath ?? process.cwd(), deps.hostDirectories);
   const checked = checkedAsks(deps, request.asks);
   if (!checked.ok) return checked;

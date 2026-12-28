@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/standalone';
 import { git, initGitRepo } from '../../helpers/git';
 import { type HookEventPayload, sendHookEvent, sessionStartStartup } from '../../helpers/hooks';
-import { advanceIntroToChoices, readIntroClosing } from '../../helpers/intro';
+import { advanceIntroToChoices, pickTools, readIntro, readIntroClosing } from '../../helpers/intro';
 import {
   expectOverlayCount,
   expectOverlayVisibleWithTexts,
@@ -228,7 +228,17 @@ test.describe('Standalone / Cursor and Grok in the first-run Intro', () => {
   }) => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 30_000 });
-    await advanceIntroToChoices(dialog);
+    // Every tool ticked on the tools step, so every provider's box is offered.
+    await expect(dialog).toContainText('Welcome to Pixel Agents!');
+    await readIntro(dialog);
+    // This machine's PATH has the mock Claude, cursor-agent and grok, so each card says so and starts ticked.
+    for (const id of ['claude', 'cursor', 'grok'] as const) {
+      const card = dialog.getByTestId(`intro-tool-${id}`);
+      await expect(card).toContainText('Found on this computer.');
+      await expect(card.getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+    }
+    await pickTools(dialog, ['Claude Code', 'Cursor', 'Grok']);
+    await advanceIntroToChoices(dialog, { welcomed: true });
     const box = (name: string) => dialog.getByRole('button', { name, exact: true });
     const claude = box('Live updates for Claude Code');
     const cursor = box('Live updates for Cursor');
@@ -270,5 +280,91 @@ test.describe('Standalone / Cursor and Grok in the first-run Intro', () => {
     });
     await page.waitForTimeout(1_500);
     await expect(dialog).toBeHidden();
+  });
+});
+
+/** A PATH with cursor-agent alone: no claude, no grok. */
+function cursorOnlyPath(): string {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'pixel-cursor-only-'));
+  let found = '';
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    const file = path.join(dir, 'cursor-agent');
+    if (fs.existsSync(file)) {
+      found = file;
+      break;
+    }
+  }
+  if (!found) throw new Error('cursor-agent is not on PATH');
+  fs.symlinkSync(found, path.join(bin, 'cursor-agent'));
+  return `${bin}${path.delimiter}/usr/bin${path.delimiter}/bin`;
+}
+
+test.describe('Standalone / Intro with only Cursor', () => {
+  // No Claude Code and no Grok on this machine. Cursor is the cursor-agent CLI.
+  test.use({
+    seedHooksConsent: false,
+    standaloneOptions: {
+      seedConfig: { hooksConsent: {} },
+      hostEnv: { PATH: cursorOnlyPath() },
+    },
+  });
+
+  test('asks which tools, sets up only Cursor, and runs the tour without launching Claude @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 30_000 });
+    await expect(dialog).toContainText('Welcome to Pixel Agents!');
+    await readIntro(dialog);
+
+    await expect(dialog.getByTestId('intro-tool-claude')).toContainText(
+      'Not found on this computer.',
+    );
+    await expect(dialog.getByTestId('intro-tool-grok')).toContainText(
+      'Not found on this computer.',
+    );
+    await expect(dialog.getByTestId('intro-tool-cursor')).toContainText('Found on this computer.');
+    await expect(
+      dialog.getByTestId('intro-tool-cursor').getByRole('button', { name: 'Cursor', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      dialog
+        .getByTestId('intro-tool-claude')
+        .getByRole('button', { name: 'Claude Code', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'false');
+
+    await pickTools(dialog, ['Cursor']);
+    await expect(dialog.getByText('npm install -g')).toHaveCount(0);
+    await expect(dialog.getByText("isn't signed in to Claude Code")).toHaveCount(0);
+    await expect(dialog.getByText('Pick what to turn on')).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Live updates for Cursor', exact: true }),
+    ).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Live updates', exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Usage bars', exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: 'Pixel Office MCP', exact: true })).toHaveCount(
+      0,
+    );
+
+    await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(dialog).toContainText("You're all set!", { timeout: 15_000 });
+    const closing = await readIntroClosing(dialog);
+    expect(closing).toContain('Want me to show you around?');
+    await expect(dialog.getByTestId('tutorial-offer')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Yes, please!' }).click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+    // The checklist alone: no Guide, no terminal, and nothing tried to start claude.
+    await expect(page.getByTestId('tutorial-panel')).toBeVisible();
+    await expect(page.locator('.xterm:visible')).toHaveCount(0);
+    await expect(page.getByTitle(/· Guide$/)).toHaveCount(0);
+
+    const config = JSON.parse(
+      fs.readFileSync(path.join(standalone.tmpHome, '.pixel-agents', 'config.json'), 'utf8'),
+    ) as { introTools?: Record<string, boolean>; hooksConsent?: Record<string, string> };
+    expect(config.introTools).toEqual({ claude: false, cursor: true, grok: false });
+    expect(config.hooksConsent?.cursor).toBe('granted');
+    expect(fs.existsSync(path.join(standalone.tmpHome, '.claude', 'settings.json'))).toBe(false);
   });
 });

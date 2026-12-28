@@ -220,6 +220,7 @@ components:
         - $ref: '#/components/schemas/SetShowHostDirectories'
         - $ref: '#/components/schemas/SetUploadDirectory'
         - $ref: '#/components/schemas/ReplayIntro'
+        - $ref: '#/components/schemas/IntroToolsResponse'
         - $ref: '#/components/schemas/SaveDirectory'
         - $ref: '#/components/schemas/RemoveDirectory'
         - $ref: '#/components/schemas/RequestDirectorySuggestions'
@@ -1489,6 +1490,13 @@ components:
         cliInstalled:
           type: boolean
           description: Whether the provider's CLI was found on this machine; the Intro's "get Claude Code" step shows only when it wasn't.
+        detected:
+          type: boolean
+          description: >-
+            The provider's tool was found on this machine, as the Intro's
+            "which tools do you use?" step pre-ticks it: its CLI on PATH, and
+            for Cursor also the Cursor app this window runs in. Absent = not
+            detected.
         returning:
           type: boolean
           description: >-
@@ -2764,13 +2772,18 @@ components:
           $ref: '#/components/schemas/TutorialQuestState'
 
     TutorialRun:
-      description: A tutorial under way — the agent running it and every quest's state.
+      description: >-
+        A tutorial under way — the agent running it and every quest's state.
+        `agentId` 0 is a self-guided run: no Guide was launched (no tool that
+        can run one is chosen and installed), and the checklist alone walks
+        the user through the quests.
       type: object
       additionalProperties: false
       required: [agentId, quests, finished]
       properties:
         agentId:
           type: integer
+          minimum: 0
         quests:
           type: array
           items:
@@ -2783,7 +2796,8 @@ components:
         The tutorial as the server holds it: whether the Intro may offer it
         (`available`, else `unavailableReason` in plain words), the copy its
         permission step shows verbatim (`headline`, `disclosure`: it starts a
-        Claude Code session), and the run under way, if any — the agent
+        Claude Code session, or, with `selfGuided`, a checklist with no
+        session), and the run under way, if any — the agent
         running it (the Guide) and every quest's state. `finished` once every quest
         is done or skipped (the run stays until its agent leaves or the user
         quits). Sent on connect and broadcast after every change, privileged
@@ -2798,6 +2812,12 @@ components:
           type: boolean
         unavailableReason:
           type: string
+        selfGuided:
+          type: boolean
+          description: >-
+            Starting it launches no Guide: Claude Code isn't chosen or isn't
+            installed, so the run is the checklist alone (`run.agentId` 0).
+            Absent = a Guide is launched.
         headline:
           type: string
         disclosure:
@@ -3223,6 +3243,24 @@ components:
           const: setUploadDirectory
         path:
           type: string
+
+    IntroToolsResponse:
+      description: >-
+        The Intro's "which tools do you use?" step, as Continue left it: each
+        hook provider's id to whether the user picked it. Recorded machine-wide
+        in the config (`introTools`); the tutorial reads it to decide whether a
+        Claude Code Guide can be launched. Privileged. Answered with a
+        `tutorialStatus` broadcast carrying the new verdict.
+      type: object
+      additionalProperties: false
+      required: [type, tools]
+      properties:
+        type:
+          const: introToolsResponse
+        tools:
+          type: object
+          additionalProperties:
+            type: boolean
 
     ReplayIntro:
       description: >-

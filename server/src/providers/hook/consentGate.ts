@@ -12,6 +12,7 @@ import type {
 } from '../../../../core/src/messages.js';
 import type { HookProvider } from '../../../../core/src/provider.js';
 import { getOfficeMcpConsent } from '../../configPersistence.js';
+import { toolDetected } from '../../introTools.js';
 
 /** Inputs to the ask-or-not decision, as each surface already knows them. */
 export interface ConsentGateState {
@@ -71,6 +72,7 @@ export function replayedConsentRequest(
     summary,
     disclosure,
     cliInstalled: provider.isCliInstalled?.() ?? true,
+    detected: toolDetected(provider),
   };
 }
 

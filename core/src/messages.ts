@@ -129,6 +129,7 @@ export type ClientMessage =
   | SetShowHostDirectories
   | SetUploadDirectory
   | ReplayIntro
+  | IntroToolsResponse
   | SaveDirectory
   | RemoveDirectory
   | RequestDirectorySuggestions
@@ -617,6 +618,7 @@ export interface HooksConsentRequest {
   headline: string;
   summary: string;
   cliInstalled: boolean;
+  detected?: boolean;
   returning?: boolean;
   disclosure: string;
 }
@@ -662,6 +664,7 @@ export interface TutorialStatus {
   type: 'tutorialStatus';
   available: boolean;
   unavailableReason?: string;
+  selfGuided?: boolean;
   headline: string;
   disclosure: string;
   run?: TutorialRun;
@@ -1238,6 +1241,11 @@ export interface SetUploadDirectory {
 
 export interface ReplayIntro {
   type: 'replayIntro';
+}
+
+export interface IntroToolsResponse {
+  type: 'introToolsResponse';
+  tools: Record<string, boolean>;
 }
 
 export interface SaveDirectory {

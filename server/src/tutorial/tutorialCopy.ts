@@ -45,6 +45,16 @@ export function tutorialDisclosure(directoryName: string | null): string {
   );
 }
 
+/** The ask's body where no Guide can be launched (Claude Code not chosen or
+ *  not installed): the checklist alone, and no session. */
+export function selfGuidedDisclosure(): string {
+  return (
+    "I'll give you a checklist of four first steps, right here: create a character, add a project, " +
+    'put an agent to work, and make the office yours. Each ticks itself off when I see it happen, ' +
+    'in any order; skip any, or quit whenever you like.'
+  );
+}
+
 /** The plugin (namespace) that carries the onboarding skill, for that session only. */
 export const TUTORIAL_PLUGIN_NAME = 'pixel-agents';
 export const TUTORIAL_PLUGIN_DESCRIPTION = 'The Pixel Agents tutorial';

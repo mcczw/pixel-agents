@@ -354,6 +354,11 @@ function App() {
       status: tutorial.status,
       rejected: tutorial.rejected,
       onStart: (palette: number) => {
+        // A self-guided run launches nothing: no seat, no terminal, just the checklist.
+        if (tutorial.status?.selfGuided) {
+          startTutorial(palette);
+          return;
+        }
         // The greeter walks to a desk and sits; then the Guide's session starts in
         // that seat, and its terminal opens focused once it joins, like a + launch.
         getOfficeState().handoff.begin((seatId) => {
@@ -370,6 +375,9 @@ function App() {
     () => (intro ? consentQueue.filter((r) => r.providerId !== intro.providerId) : []),
     [intro, consentQueue],
   );
+  const handleToolsPicked = useCallback((tools: Record<string, boolean>) => {
+    transport.send({ type: 'introToolsResponse', tools });
+  }, []);
   const moreHooksShown = useRef(new Set<string>());
   useEffect(() => {
     for (const ask of moreHooksAsks) moreHooksShown.current.add(ask.providerId);
@@ -942,6 +950,7 @@ function App() {
           hooksAsk={intro}
           moreHooksAsks={moreHooksAsks}
           onMoreHooksChoice={handleMoreHooksChoice}
+          onToolsPicked={handleToolsPicked}
           mcpAsk={officeMcp.ask}
           onMcpChoice={officeMcp.answer}
           containerRef={containerRef}
@@ -1170,7 +1179,7 @@ function App() {
                 status: tutorial.status,
                 rejected: tutorial.rejected,
                 start: () => {
-                  expectLaunch();
+                  if (!tutorial.status?.selfGuided) expectLaunch();
                   startTutorial(replayPalette(castStore.getState().profiles, Math.random()));
                 },
               },

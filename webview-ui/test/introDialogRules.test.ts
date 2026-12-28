@@ -79,31 +79,86 @@ test('a dialog taller than the view allows never pushes the character off screen
 
 test('the steps: install and sign-in only when needed; no hooks ask = choices, closing', () => {
   expect(
-    introSteps({ hooksAsk: true, cliInstalled: true, signInShown: false, returning: false }),
-  ).toEqual(['welcome', 'choices', 'closing']);
+    introSteps({
+      hooksAsk: true,
+      cliInstalled: true,
+      signInShown: false,
+      returning: false,
+      claudePicked: true,
+    }),
+  ).toEqual(['welcome', 'tools', 'choices', 'closing']);
   expect(
-    introSteps({ hooksAsk: true, cliInstalled: false, signInShown: true, returning: false }),
-  ).toEqual(['welcome', 'claudeCode', 'signIn', 'choices', 'closing']);
+    introSteps({
+      hooksAsk: true,
+      cliInstalled: false,
+      signInShown: true,
+      returning: false,
+      claudePicked: true,
+    }),
+  ).toEqual(['welcome', 'tools', 'claudeCode', 'signIn', 'choices', 'closing']);
   expect(
-    introSteps({ hooksAsk: false, cliInstalled: false, signInShown: true, returning: true }),
+    introSteps({
+      hooksAsk: false,
+      cliInstalled: false,
+      signInShown: true,
+      returning: true,
+      claudePicked: true,
+    }),
   ).toEqual(['choices', 'closing']);
+});
+
+test('Claude Code left unticked: no get-Claude-Code step and no sign-in, whatever the machine has', () => {
+  expect(
+    introSteps({
+      hooksAsk: true,
+      cliInstalled: false,
+      signInShown: true,
+      returning: false,
+      claudePicked: false,
+    }),
+  ).toEqual(['welcome', 'tools', 'choices', 'closing']);
+  const lines = {
+    farewell: false,
+    asking: false,
+    installFailed: false,
+    greeterName: 'Byte',
+    spoken: [],
+    returning: false,
+    first: false,
+    choiceCount: 0,
+    invite: 'none' as const,
+  };
+  expect(stepLines('tools', lines)[0]).toMatch(/Which tools do you use\?/);
+  expect(stepLines('choices', lines)[0]).toMatch(/Nothing to set up/);
 });
 
 test('someone back in the office is not welcomed again: the tour opens on what it asks', () => {
   expect(
-    introSteps({ hooksAsk: true, cliInstalled: true, signInShown: false, returning: true }),
-  ).toEqual(['choices', 'closing']);
+    introSteps({
+      hooksAsk: true,
+      cliInstalled: true,
+      signInShown: false,
+      returning: true,
+      claudePicked: true,
+    }),
+  ).toEqual(['tools', 'choices', 'closing']);
   expect(
-    introSteps({ hooksAsk: true, cliInstalled: false, signInShown: true, returning: true }),
-  ).toEqual(['claudeCode', 'signIn', 'choices', 'closing']);
+    introSteps({
+      hooksAsk: true,
+      cliInstalled: false,
+      signInShown: true,
+      returning: true,
+      claudePicked: true,
+    }),
+  ).toEqual(['tools', 'claudeCode', 'signIn', 'choices', 'closing']);
 });
 
-const ALL_STEPS: StepId[] = ['welcome', 'claudeCode', 'signIn', 'choices', 'closing'];
+const ALL_STEPS: StepId[] = ['welcome', 'tools', 'claudeCode', 'signIn', 'choices', 'closing'];
 const STEP_LISTS: StepId[][] = [true, false].flatMap((hooksAsk) =>
   [true, false].flatMap((cliInstalled) =>
     [true, false].flatMap((signInShown) =>
       [true, false].map((returning) =>
-        introSteps({ hooksAsk, cliInstalled, signInShown, returning }),
+        introSteps({ hooksAsk, cliInstalled, signInShown, returning, claudePicked: true }),
       ),
     ),
   ),
@@ -115,6 +170,7 @@ test('the step on screen: a step the tour lost falls back to the first; signed o
     cliInstalled: true,
     signInShown: true,
     returning: false,
+    claudePicked: true,
   });
   expect(currentStep(steps, 'choices', false)).toBe('choices');
   expect(currentStep(steps, 'claudeCode', false)).toBe('welcome');
@@ -138,8 +194,9 @@ test('Back passes over a sign-in with nothing left to ask, as the index rule did
     cliInstalled: true,
     signInShown: true,
     returning: false,
+    claudePicked: true,
   });
-  expect(stepBefore(steps, steps.indexOf('choices'), true)).toBe('welcome');
+  expect(stepBefore(steps, steps.indexOf('choices'), true)).toBe('tools');
   expect(stepBefore(steps, steps.indexOf('choices'), false)).toBe('signIn');
   expect(stepBefore(steps, 0, false)).toBeUndefined();
   for (const list of STEP_LISTS) {
