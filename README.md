@@ -73,6 +73,10 @@ Choose how much agents ask before they act in **Settings → Agents → Permissi
 
 Pixel Agents also detects Claude sessions started outside the extension. Turn on **Settings → Watch All Sessions** to include sessions from other workspaces.
 
+### Cursor and Grok
+
+Cursor chats, `cursor-agent` and `grok` sessions show up in the office too, on their own, through report-only hooks that can't block or approve anything. See [docs/cursor-and-grok.md](docs/cursor-and-grok.md) to install this build into Cursor and for the one-time folder trust grok needs.
+
 ### Standalone CLI
 
 Run Pixel Agents from anywhere:
