@@ -2,12 +2,15 @@
 
 This fork shows Cursor and Grok agents in the same office as Claude Code. Each agent gets its own character, which animates with what the agent is doing and shows **Done** when its turn ends. It works for:
 
+- **Agents Window chats** (Grok Build), labelled `Grok Build`
 - **Cursor chats** in the Cursor app (labelled `Cursor`)
 - **`cursor-agent`** in a terminal (labelled `Cursor CLI`)
 - **`grok`** in a terminal (labelled `Grok`)
 - **Claude Code**, exactly as before
 
-Start these agents as you always do, and they appear on their own through report-only hooks. The office's **+** launches Claude Code only; a free PC opens a terminal to start `cursor-agent` or `grok` in.
+Start these agents as you always do. Cursor and Grok CLI sessions appear through report-only hooks. Agents Window chats do not fire those hooks: their session folder is written under `~/.grok/agent-host-daemon/sessions/<id>/` (the WAL while the turn runs; `meta.json` and the JSONL under `projects/<project-key>/agent-transcripts/<id>/` when the turn ends), and the office reads those files while Cursor live updates are on. The first provider that reports a session owns it, so a hook and a transcript never make two characters.
+
+The office's **+** launches the tool the Intro recorded: Cursor when it is selected, otherwise Grok, otherwise Claude Code. An office whose Intro never asked keeps launching Claude Code. A Cursor launch opens the Directory in the Agents Window (`grok-build --glass`, or `cursor --glass`), or starts `cursor-agent` when those launchers are absent. A free PC still opens a terminal to start `cursor-agent` or `grok` in.
 
 Installing the extension (**Pixel Agents (MCC)**, `mcc.pixel-agents`), picking your tools and turning on live updates in the Intro, launching, the Windows notes and rolling the hooks back are in the [README's Getting started in Cursor](../README.md#getting-started-in-cursor). This page is the reference behind it. The same build also runs as the standalone browser office (`node dist/cli.js`), with the same hooks.
 

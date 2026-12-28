@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- **Grok Build Agents Window** — Chats in the Agents Window are shown as characters from their session files under `~/.grok/agent-host-daemon/`, grouped by project. Cursor hooks, `cursor-agent`, the `grok` CLI and Claude Code keep working. **+** launches the tool chosen in the Intro: Cursor opens that Directory in the Agents Window.
+
 ### Fixes
 
 - **Add Directory path** — A Directory path is the folder's full path, or one under `~`. The folder checked is the one that path names.

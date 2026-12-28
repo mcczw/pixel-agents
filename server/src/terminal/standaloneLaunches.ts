@@ -14,6 +14,7 @@ import type { WorktreeBranch } from '../../../core/src/messages.js';
 import { permissionModeOf } from '../adapterSettings.js';
 import type { AgentStateStore } from '../agentStateStore.js';
 import { LAUNCH_JOIN_SETTLE_MS, LAUNCH_JOIN_TIMEOUT_MS } from '../constants.js';
+import { launchCursorGlass } from '../cursorGlassLaunch.js';
 import {
   directoryAt,
   expandTilde,
@@ -21,6 +22,7 @@ import {
   listDirectories,
 } from '../directories.js';
 import type { AgentLaunch, AgentLaunchOutcome } from '../mcp/officeOperations.js';
+import { isCursorGlassLaunch } from '../officeLaunch.js';
 import { recordCharacterUse } from '../recentCharacters.js';
 import { launchIntoNewWorktree } from '../worktreeLaunch.js';
 import { worktreeOptionsFor } from '../worktreeOptions.js';
@@ -83,12 +85,35 @@ export async function launchIntoDirectory(
 ): Promise<LaunchOutcome> {
   const { store, ptyManager } = deps;
   const { directoryPath, palette } = request;
-  // Never start a shell only to have it say `claude` isn't recognized.
+  // Never start a shell only to have it say the CLI isn't recognized.
   if (deps.provider.isCliInstalled?.() === false) {
     return {
       ok: false,
       reason: `${deps.provider.displayName} isn't installed on this machine (its command isn't on PATH).`,
     };
+  }
+  if (request.worktree && deps.provider.id !== 'claude') {
+    return {
+      ok: false,
+      reason: 'A Worktree launch starts Claude Code. + is set to launch another tool.',
+    };
+  }
+  if (isCursorGlassLaunch(deps.provider)) {
+    const cwd = directoryPath ?? process.cwd();
+    const directory = directoryAt(cwd, deps.hostDirectories);
+    try {
+      const id = launchCursorGlass({
+        cwd,
+        directory,
+        palette,
+        store,
+        runtime: deps.runtime,
+      });
+      recordPick(store, palette);
+      return { ok: true, id };
+    } catch (err) {
+      return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+    }
   }
   const directory = directoryAt(directoryPath ?? process.cwd(), deps.hostDirectories);
   const checked = checkedAsks(deps, request.asks);

@@ -58,6 +58,8 @@ describe('toolDetected', () => {
     fs.rmSync(path.join(bin, process.platform === 'win32' ? 'cursor-agent.CMD' : 'cursor-agent'));
     setIntroHostApp('Cursor');
     expect(toolDetected(cursorProvider)).toBe(true);
+    setIntroHostApp('Grok Build');
+    expect(toolDetected(cursorProvider)).toBe(true);
     setIntroHostApp('Visual Studio Code');
     expect(toolDetected(cursorProvider)).toBe(false);
   });
