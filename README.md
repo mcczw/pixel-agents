@@ -20,21 +20,16 @@
 
 <br/>
 
-Pixel Agents turns the AI coding agents running in your terminals into animated pixel-art characters working in a tiny office. They walk to their desks, sit down, type when they're editing files, read when they're searching, and flag you visually when they're stuck waiting for input. The office is also where you run them: launch an agent into a project, pick its character, and see how much context it has left.
+> **This is the MCC fork of Pixel Agents, built for Cursor.** It installs as its own extension, **Pixel Agents (MCC)** (`mcc.pixel-agents`), and adds Cursor chats, `cursor-agent` and `grok` to the office. Claude Code keeps working as in [upstream Pixel Agents](https://github.com/pixel-agents-hq/pixel-agents), whose links and badges are above.
 
-It ships in two forms from the same codebase:
-
-- **Standalone CLI** — `npx pixel-agents` starts a local server and serves the same office as a browser app, useful for tmux, remote, and non-VS Code workflows.
-- **VS Code extension** — [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=pablodelucca.pixel-agents) and [Open VSX](https://open-vsx.org/extension/pablodelucca/pixel-agents). Agents launch into VS Code terminals; characters render in the panel area.
-
-Claude Code is supported today; Codex, Gemini, Cursor, and others are on the roadmap. Want to add support for your favourite CLI? Join our [Discord](https://discord.gg/Yk7jXebv9H) and let us know!
+Pixel Agents turns your AI coding agents into animated pixel-art characters working in a tiny office. They walk to their desks, sit down, type when they're editing files, read when they're searching, and show **Done** when their turn ends. In Cursor, every chat in the app and every `cursor-agent` or `grok` session in a terminal gets its own character, and clicking a terminal agent's character takes you to its terminal.
 
 ![Pixel Agents screenshot](webview-ui/public/office.png)
 
 ## Features
 
-- **One agent, one character** — every agent terminal gets its own animated character
-- **Live activity tracking** — characters animate based on what the agent is actually doing (writing, reading, running commands). Sub-agents and teammates show up as their own characters
+- **One agent, one character** — every Cursor chat, `cursor-agent`, `grok` or Claude Code session gets its own animated character
+- **Live activity tracking** — characters animate based on what the agent is actually doing (writing, reading, running commands). Claude Code's sub-agents and teammates show up as their own characters
 - **Notifications** — speech bubbles, plus optional chimes, when an agent needs input or permission or finishes its turn
 - **Office layout editor** — design your office with floors, walls, furniture, and named Areas; layouts are saved across windows, export as JSON, and take external asset packs
 - **Your own team** — design your agents: a wardrobe of bodies, hair, clothes and accessories, colour pickers, a pixel editor, and custom items. The pixel art is based on the amazing work of [JIK-A-4, Metro City](https://jik-a-4.itch.io/metrocity-free-topdown-character-pack).
@@ -54,45 +49,107 @@ Claude Code is supported today; Codex, Gemini, Cursor, and others are on the roa
 
 ## Requirements
 
-- [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed and configured
-- **VS Code extension:** VS Code 1.105.0 or later
-- **Standalone CLI:** Node.js 20 or later
-- Windows, Linux, or macOS
+- **Cursor** on Windows, macOS or Linux (any editor based on VS Code 1.105.0 or later also works)
+- **No Node.js needed.** When `node` isn't on your PATH, the hooks run with Cursor's own runtime ([Windows notes](#windows-notes))
+- Any of the agents you want to see: Cursor's chats, the Cursor CLI (`cursor-agent`), the Grok CLI (`grok`), or [Claude Code](#also-supported-claude-code)
 
-## Getting Started
+## Getting started in Cursor
 
-The VS Code extension and the standalone CLI can run side by side: both share the office layout but keep separate agents and settings.
+### 1. Install the extension
 
-### VS Code extension
+1. Get the `.vsix` (for example `pixel-agents-1.7.0-mcc.vsix`), or build one from this repository with `npm install && npm run package && npx @vscode/vsce package`.
+2. In Cursor, run **Extensions: Install from VSIX…** from the command palette and pick the file. Or, from a terminal:
 
-1. Install Pixel Agents from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=pablodelucca.pixel-agents) or [Open VSX](https://open-vsx.org/extension/pablodelucca/pixel-agents).
-2. Open the **Pixel Agents** panel beside the terminal.
-3. Click **+** (bottom left) to open its drawer of **Directories**, then click one to launch Claude Code in it. The drawer is empty at first: turn on **Settings → Show Workspace Folders**, or add a folder with **+ Directory** (see [Directories](#directories) below).
+   ```bash
+   cursor --install-extension pixel-agents-1.7.0-mcc.vsix
+   ```
+
+3. It appears in the Extensions view as **Pixel Agents (MCC)**, with the id `mcc.pixel-agents`. It isn't published on any marketplace, so nothing updates it behind your back: install a newer `.vsix` the same way to update.
+
+**If you also have the official Pixel Agents** (`pablodelucca.pixel-agents`), uninstall it. Both extensions register the same panel, commands and `pixel-agents.*` settings, so only one of them should run. If you'd rather keep the official one installed, **disable** it, and in its gear menu turn off **Auto Update** so a Marketplace release doesn't change it under you. Your office layout, characters and settings live in `~/.pixel-agents/` and carry over between the two.
+
+### 2. Turn on live updates in the Intro
+
+Open the **Pixel Agents** panel (command palette: **Pixel Agents: Show Panel**). The first-run Intro walks you to a choices step with one **Live updates** box per agent: **Claude Code**, **Cursor** and **Grok**. Keep **Cursor** ticked, keep **Grok** ticked if you use `grok`, untick what you don't use, and press **Continue**. That installs the hooks the office listens to ([what gets installed](docs/cursor-and-grok.md#what-gets-installed)).
+
+- Without Claude Code on the machine, the Intro first offers a "get Claude Code" step. You don't need it: press Continue.
+- Change any of them later under **Settings → Cursor / Grok / Claude Code → Instant Detection (Hooks)**, or replay the tour from **Settings → Help → Replay the Intro**.
+
+**The hooks only report; they can't block, approve or deny anything.** Only events that report what already happened are installed. Prompts, replies, file contents and tool output never leave the hook: only tool names, file paths and commands reach the office, which listens on `127.0.0.1` only.
+
+### 3. Start your agents
+
+Start your agents the way you always do. Each one appears with its first event, sits at a desk, animates while it works, and shows **Done** when its turn ends.
+
+| You start                               | Its character is labelled | Click it to                   |
+| --------------------------------------- | ------------------------- | ----------------------------- |
+| A chat in Cursor's chat panel           | `Cursor`                  | (nothing to focus: see below) |
+| `cursor-agent` in a Cursor terminal     | `Cursor CLI`              | focus that terminal           |
+| `grok` in a Cursor terminal             | `Grok`                    | focus that terminal           |
+| `cursor-agent` or `grok` in iTerm, tmux | `Cursor CLI` / `Grok`     | (shown, no terminal to focus) |
+
+- **Cursor chats** can't be focused: Cursor doesn't let extensions reach its chat panels.
+- **`grok` needs folder trust once per project**: answer yes when grok asks, run `/hooks-trust` inside grok, or start it with `grok --trust`. Until then grok skips your hooks there and its sessions don't appear. [More on grok's trust](docs/cursor-and-grok.md#grok-trust-the-folder-once).
+- **Start the Cursor CLI as `cursor-agent`.** Installing grok re-points `agent` to Grok.
+- A window shows the sessions in its own folders and terminals. To see every session on the machine, turn on **Settings → Watch All Sessions**. [Details](docs/cursor-and-grok.md#which-sessions-show-up-where).
+
+### 4. Launch agents from the office
+
+- **A terminal agent, from a PC:** click a free PC in the office. It opens a Cursor terminal in that Area's Directory (or the window's first folder) and lights the PC. Type `cursor-agent` or `grok` there: the agent's character joins the office, and clicking it brings you back to that terminal.
+- **Claude Code, from +:** the **+** button (bottom left) and the recent-conversations list launch and resume **Claude Code** only, and need its `claude` CLI ([Claude Code in the office](#claude-code-in-the-editor)). Cursor and Grok agents aren't launched from **+**: start them in a terminal as above.
+- **A Cursor chat:** start it in Cursor's chat panel as usual.
+
+### Windows notes
+
+- **No Node.js needed.** When there's no `node` on your PATH, the Cursor and Grok hooks run with Cursor's own `Cursor.exe` in Node mode (`ELECTRON_RUN_AS_NODE=1`). Cursor runs hook commands through PowerShell, so the entry in `%USERPROFILE%\.cursor\hooks.json` reads `$env:ELECTRON_RUN_AS_NODE='1'; & 'C:\…\Cursor.exe' 'C:\Users\you\.pixel-agents\hooks\cursor-hook.js'`. Each start of the extension rewrites it, so it follows Cursor when an update moves it, and switches to `node "<script>"` if you install Node later.
+- **Workspace folders** that Cursor reports as `/E:/My Projects` are read as `E:\My Projects`, and the byte order mark PowerShell puts in front of a hook's input is skipped.
+- **Click to focus** on Windows: the first event of a `cursor-agent` or `grok` session in a Cursor terminal runs one PowerShell process lookup (`Get-CimInstance Win32_Process`) to find which terminal it runs in, cached for the session under `%TEMP%\pixel-agents-ancestry`. That first event can take a second or two longer; later events don't. Cursor chats and agents outside Cursor's terminals skip the lookup.
+- If Cursor has `hooks.json` open while the extension updates it, the write is retried.
+- The **Claude Code** hooks still run `node`, which a Claude Code install brings along.
+
+### Rolling back the hooks
+
+- **One agent at a time:** turn off **Settings → Cursor / Grok / Claude Code → Instant Detection (Hooks)**. Cursor's switch removes only Pixel Agents' entries from `~/.cursor/hooks.json` and keeps yours; Grok's deletes `~/.grok/hooks/pixel-agents.json`, a file of its own.
+- **Everything:** uninstall **Pixel Agents (MCC)**. Its uninstall step removes the Cursor, Grok and Claude Code hooks once Cursor finishes removing the extension (after a restart, if Cursor asks for one).
+- **By hand** (on Windows, `~` is `%USERPROFILE%`):
+  - In `~/.cursor/hooks.json`, delete the entries whose command names `.pixel-agents/hooks/cursor-hook.js`. If the file held hooks of yours before Pixel Agents first changed it, that original is in `~/.cursor/hooks.json.pixel-agents.backup`; restoring it also drops anything you've added since.
+  - Delete `~/.grok/hooks/pixel-agents.json`.
+  - Optionally delete `~/.pixel-agents/hooks/`, the scripts the entries run. Delete all of `~/.pixel-agents/` to also forget the office layout, characters and settings.
+
+The full reference for Cursor and Grok — the events installed, how one grok session is kept to one character, the statuses each agent can show — is in [docs/cursor-and-grok.md](docs/cursor-and-grok.md).
+
+## Also supported: Claude Code
+
+Claude Code works as in upstream Pixel Agents, alongside the Cursor and Grok agents. Install and sign in to the [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code), and keep its **Live updates** box ticked in the Intro (or turn on **Settings → Claude Code → Instant Detection (Hooks)**).
+
+### Claude Code in the editor
+
+1. Open the **Pixel Agents** panel.
+2. Click **+** (bottom left) to open its drawer of **Directories**, then click one to launch Claude Code in an editor terminal. The drawer is empty at first: turn on **Settings → Show Workspace Folders**, or add a folder with **+ Directory** (see [Directories](#directories) below).
 
 Choose how much agents ask before they act in **Settings → Agents → Permission Mode**: **Ask** (Claude Code's own default), **Auto** (safe actions go through, risky ones still ask; the office's default) or **Skip** (`--dangerously-skip-permissions`: never asks). It applies to every agent launched or resumed from that host until you change it. Only use Skip when you accept the security implications.
 
 Pixel Agents also detects Claude sessions started outside the extension. Turn on **Settings → Watch All Sessions** to include sessions from other workspaces.
 
-### Cursor and Grok
-
-Cursor chats, `cursor-agent` and `grok` sessions show up in the office too, on their own, through report-only hooks that can't block or approve anything. See [docs/cursor-and-grok.md](docs/cursor-and-grok.md) to install this build into Cursor and for the one-time folder trust grok needs.
-
 ### Standalone CLI
 
-Run Pixel Agents from anywhere:
+The same office also runs as a browser app, useful for tmux, remote, and non-editor workflows. It launches Claude Code into an embedded terminal, and Cursor and Grok sessions show up in it too. The extension and the standalone office can run side by side: both share the office layout but keep separate agents and settings.
+
+`npx pixel-agents` runs upstream's npm package, without this fork's Cursor and Grok support. To run this fork's, build it and start `dist/cli.js`:
 
 ```bash
-npx pixel-agents
+npm install && npm run package
+node dist/cli.js
 ```
 
-The CLI prints a local URL. Click **+** to open the drawer of Directories: add one with **+ Directory**, or turn on **Settings → Show Start Directory** to list the folder you started in. Pick a Directory to launch Claude Code in the browser's embedded terminal (on a phone, tap the **+** card). Sessions started in your own terminal show up too. To install globally:
+The CLI prints a local URL. Click **+** to open the drawer of Directories: add one with **+ Directory**, or turn on **Settings → Show Start Directory** to list the folder you started in. Pick a Directory to launch Claude Code in the browser's embedded terminal (on a phone, tap the **+** card). Sessions started in your own terminal show up too. Upstream's package installs globally with:
 
 ```bash
 npm install --global pixel-agents
 pixel-agents
 ```
 
-Use a fixed address or port when needed:
+Use a fixed address or port when needed (the same flags work with `node dist/cli.js`):
 
 ```bash
 pixel-agents --port 3100
@@ -210,6 +267,8 @@ Most of this is still ahead. See [Issues](https://github.com/pixel-agents-hq/pix
 
 ## How It Works
 
+Cursor and Grok are detected through hooks only. Cursor's app and `cursor-agent` run the user hooks in `~/.cursor/hooks.json`, and `grok` runs `~/.grok/hooks/pixel-agents.json`. Each hook runs a small script that posts a slimmed copy of the event to the Pixel Agents server on `127.0.0.1`, along with its own parent processes so the office can find the agent's terminal, and exits. See [docs/cursor-and-grok.md](docs/cursor-and-grok.md).
+
 Pixel Agents uses two Claude Code detection paths:
 
 - **Hooks mode** (default) — a hook script receives Claude events such as `SessionStart`, `PreToolUse`, `PermissionRequest`, and `Stop`. It discovers active Pixel Agents servers and sends authenticated events to each one.
@@ -224,7 +283,9 @@ To build from source, run the tests, or add support for another agent CLI, see [
 ## Troubleshooting
 
 - **Standalone will not start:** verify Node.js 20+, omit `--port` to choose a free port, or select another fixed port.
-- **An agent is missing:** confirm **Settings → Instant Detection (Hooks)** is on and that the session belongs to the current workspace. Enable **Watch All Sessions** if needed.
+- **An agent is missing:** confirm its agent's **Settings → Cursor / Grok / Claude Code → Instant Detection (Hooks)** is on and that the session belongs to the current workspace. Enable **Watch All Sessions** if needed. A `grok` session in an untrusted folder sends nothing: see [step 3](#3-start-your-agents).
+- **Cursor agents don't appear on Windows:** check that `%USERPROFILE%\.cursor\hooks.json` has the Pixel Agents entries (turning the Cursor switch off and on rewrites them), and reload the Cursor window. Cursor's **Hooks** output channel shows each hook run and its errors.
+- **Two Pixel Agents panels, or commands that do nothing:** the official extension is still enabled beside this one. Uninstall or disable it ([step 1](#1-install-the-extension)).
 - **The UI looks disconnected:** open **Settings → Debug View** to inspect the server connection, transcript path, and latest agent data.
 - **Extension and standalone are both running:** this is supported. Current versions create separate files under `~/.pixel-agents/servers/`; stopping one does not remove the other.
 
