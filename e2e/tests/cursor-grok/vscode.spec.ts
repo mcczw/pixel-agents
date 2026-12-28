@@ -9,7 +9,11 @@ import { preToolUseBash, waitForHookServer } from '../../helpers/hooks';
 import { spawnInternalAgentAndWait } from '../../helpers/internal-agent';
 import { E2E_AGENT_LABEL } from '../../helpers/layout-seed';
 import { arrangeNextClaudeInvocation, claudeScenario } from '../../helpers/mock-claude';
-import { expectOverlayCount, expectOverlayVisibleWithTexts } from '../../helpers/office';
+import {
+  expectOverlayCount,
+  expectOverlayVisibleWithTexts,
+  getOverlayByTexts,
+} from '../../helpers/office';
 import { setSettings } from '../../helpers/webview';
 
 /**
@@ -123,6 +127,8 @@ test.describe('Cursor and Grok in VS Code', () => {
   test('cursor-agent and grok link to their terminals, a Cursor chat shows without one, and grok fires one character @area:spawn', async ({
     pixelAgents,
   }) => {
+    // Four agents, two stand-in CLIs and their terminals, on top of VS Code's start.
+    test.setTimeout(240_000);
     const { frame, window, tmpHome, workspaceDir, mockLogFile, narrator } = pixelAgents;
     const hooksDir = path.join(tmpHome, '.pixel-agents', 'hooks');
     const cursorHook = path.join(hooksDir, 'cursor-hook.js');
@@ -143,6 +149,10 @@ test.describe('Cursor and Grok in VS Code', () => {
     await setSettings(frame, { ghostHeadlessAgents: true });
 
     narrator.step('a Cursor desktop chat (no terminal) reads a file');
+    // The app's hook runs outside any terminal: the runner's own TERM_PROGRAM
+    // (tmux, an IDE) would make it read as the CLI.
+    const appEnv: NodeJS.ProcessEnv = { ...process.env, HOME: tmpHome, USERPROFILE: tmpHome };
+    delete appEnv.TERM_PROGRAM;
     execFileSync(NODE, [cursorHook], {
       input: JSON.stringify(
         cursorPayload('chat-1', 'postToolUse', workspaceDir, {
@@ -151,7 +161,7 @@ test.describe('Cursor and Grok in VS Code', () => {
           tool_input: { path: path.join(workspaceDir, 'index.html') },
         }),
       ),
-      env: { ...process.env, HOME: tmpHome, USERPROFILE: tmpHome },
+      env: appEnv,
     });
     await expectOverlayVisibleWithTexts(frame, ['Cursor', 'Reading index.html']);
     narrator.check('the chat is in the office, labelled Cursor');
@@ -251,8 +261,15 @@ test.describe('Cursor and Grok in VS Code', () => {
       }),
     );
     await expectOverlayVisibleWithTexts(frame, ['Grok', 'Needs approval']);
-    await expectOverlayVisibleWithTexts(frame, ['Cursor CLI', 'Idle']);
-    narrator.check('Cursor CLI reads Idle (Done), Grok reads Needs approval');
+    // Done: the checkmark over cursor-agent (the only turn that ended), and its
+    // label reads Idle once the checkmark fades (a resting label waits for it).
+    await expect(
+      frame
+        .locator('[data-testid="agent-speech-bubble"][data-bubble="waiting"]')
+        .or(getOverlayByTexts(frame, ['Cursor CLI', 'Idle']))
+        .first(),
+    ).toBeVisible({ timeout: 15_000 });
+    narrator.check('Cursor CLI shows Done, Grok reads Needs approval');
     await window.waitForTimeout(2_000);
   });
 });
