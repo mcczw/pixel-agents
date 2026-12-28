@@ -101,6 +101,10 @@ export interface SessionWhereabouts {
   transcriptPath?: string;
   /** The branch checked out there, when the signal names it. */
   branch?: string;
+  /** Shown in place of a folder name when the session has no workspace folder
+   *  (a Grok Build chat stored as `unrooted-<id>`). The session title, or
+   *  `No folder` when it has none. */
+  label?: string;
 }
 
 // ── Account usage (plan rate limits) ──────────────────────────

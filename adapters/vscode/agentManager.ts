@@ -28,6 +28,7 @@ import { assignPaletteIfNeeded } from '../../server/src/paletteAssigner.js';
 import { CLAUDE_TERMINAL_NAME_PREFIX } from '../../server/src/providers/hook/claude/constants.js';
 import { claudeProvider } from '../../server/src/providers/index.js';
 import { adoptResumedTranscript } from '../../server/src/resumedTranscript.js';
+import { transcriptActiveWithinDay } from '../../server/src/sessionActivity.js';
 import { sessionMarkersUnset } from '../../server/src/terminal/terminalEnv.js';
 import { cancelPermissionTimer, cancelWaitingTimer } from '../../server/src/timerManager.js';
 import { transcriptFileName, transcriptSuffix } from '../../server/src/transcriptNames.js';
@@ -423,6 +424,7 @@ export function restoreAgents(
       // External agents — restore if JSONL file still exists on disk
       try {
         if (!fs.existsSync(p.jsonlFile)) continue;
+        if (!transcriptActiveWithinDay(p.jsonlFile)) continue;
       } catch {
         continue;
       }

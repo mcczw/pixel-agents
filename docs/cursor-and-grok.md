@@ -8,7 +8,7 @@ This fork shows Cursor and Grok agents in the same office as Claude Code. Each a
 - **`grok`** in a terminal (labelled `Grok`)
 - **Claude Code**, exactly as before
 
-Start these agents as you always do. Cursor and Grok CLI sessions appear through report-only hooks. Agents Window chats do not fire those hooks: their session folder is written under `~/.grok/agent-host-daemon/sessions/<id>/` (the WAL while the turn runs; `meta.json` and the JSONL under `projects/<project-key>/agent-transcripts/<id>/` when the turn ends), and the office reads those files while Cursor live updates are on. The first provider that reports a session owns it, so a hook and a transcript never make two characters.
+Start these agents as you always do. Cursor and Grok CLI sessions appear through report-only hooks. Agents Window chats do not fire those hooks: their session folder is written under `~/.grok/agent-host-daemon/sessions/<id>/` (a non-empty WAL while the turn runs; `meta.json` and the JSONL under `projects/<project-key>/agent-transcripts/<id>/` when the turn ends), and the office reads those files while Cursor live updates are on. A 0-byte WAL from opening a chat is not a turn. The first provider that reports a session owns it, so a hook and a transcript never make two characters.
 
 The office's **+** launches the tool the Intro recorded: Cursor when it is selected, otherwise Grok, otherwise Claude Code. An office whose Intro never asked keeps launching Claude Code. A Cursor launch opens the Directory in the Agents Window (`grok-build --glass`, or `cursor --glass`), or starts `cursor-agent` when those launchers are absent. A free PC still opens a terminal to start `cursor-agent` or `grok` in.
 
@@ -45,6 +45,10 @@ Grok can also run hooks written for Claude Code (`~/.claude/settings.json`) and 
 
 ## Which sessions show up where
 
+A chat appears only when it has had real activity in the last day. Opening an old chat is not activity: an empty Agents Window WAL, a database open, or merely selecting the chat does not create a character. Finished chats leave the office shortly after they go quiet. Thinking is shown only while a turn is running.
+
+An Agents Window session with no workspace folder is stored by Grok Build under `projects/unrooted-<sessionId>`. That name is a host folder, not a Directory. The character is labelled with the session title, or `No folder` when the chat has none. Such a chat has no folder of its own, so it shows when **Watch All Sessions** is on.
+
 An editor window shows a session if any of these is true:
 
 - it runs in one of the window's folders, or in a git worktree of one of them (the worktree's agent carries the worktree mark);
@@ -66,7 +70,7 @@ Terminal matching uses `/proc` on Linux and `ps` on macOS. On Windows the hook a
 | Shown                              | Cursor                                                                                     | Grok                                             |
 | ---------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------ |
 | Working on a tool                  | each tool call, reported when it finishes (Cursor has no non-blocking "tool started" hook) | each tool call, reported when it finishes        |
-| Thinking                           | `afterAgentThought`                                                                        | —                                                |
+| Thinking                           | `afterAgentThought`                                                                        | a running Agents Window turn (non-empty WAL)     |
 | Done                               | `stop` (Cursor sends no "waiting for input" signal)                                        | `Stop`, `StopFailure`                            |
 | Needs approval / Waiting for input | —                                                                                          | a `Notification` about an approval or a question |
 | Leaves                             | `sessionEnd` (closing the chat or exiting the CLI)                                         | `SessionEnd`                                     |

@@ -7,6 +7,7 @@ import type { StateAdapter } from '../../core/src/adapter.js';
 import type { PersistedAgent } from '../../core/src/schemas.js';
 import { AgentRuntime } from '../src/agentRuntime.js';
 import { AgentStateStore } from '../src/agentStateStore.js';
+import { SESSION_ACTIVITY_MAX_AGE_MS } from '../src/constants.js';
 import { claudeProvider } from '../src/providers/hook/claude/claude.js';
 import { removeTempDir } from './helpers/removeTempDir.js';
 
@@ -99,5 +100,12 @@ describe('AgentRuntime -- restore reads the legacy folderName', () => {
     const written = adapter.saved.at(-1)?.find((p) => p.id === 7);
     expect(written?.directoryName).toBe('Pixel Agents');
     expect(written).not.toHaveProperty('folderName');
+  });
+
+  it('does not restore an external agent whose transcript is older than a day', () => {
+    const when = (Date.now() - SESSION_ACTIVITY_MAX_AGE_MS - 60_000) / 1000;
+    fs.utimesSync(jsonlPath, when, when);
+    const { store } = restore({ directoryName: 'Old Chat' });
+    expect(store.get(7)).toBeUndefined();
   });
 });

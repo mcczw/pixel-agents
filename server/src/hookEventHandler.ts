@@ -44,6 +44,8 @@ export interface SessionOrigin {
   hooksOnly: boolean;
   /** The name for a session started from a terminal, when it differs. */
   terminalDisplayName?: string;
+  /** Shown as the Directory when the session has no workspace folder. */
+  directoryName?: string;
   process?: HookProcessInfo;
 }
 
@@ -152,7 +154,11 @@ export class HookEventHandler {
     return undefined;
   }
 
-  private originOf(provider: HookProvider, process?: HookProcessInfo): SessionOrigin {
+  private originOf(
+    provider: HookProvider,
+    process?: HookProcessInfo,
+    directoryName?: string,
+  ): SessionOrigin {
     return {
       providerId: provider.id,
       displayName: provider.displayName,
@@ -160,6 +166,7 @@ export class HookEventHandler {
       ...(provider.terminalDisplayName
         ? { terminalDisplayName: provider.terminalDisplayName }
         : {}),
+      ...(directoryName ? { directoryName } : {}),
       ...(process ? { process } : {}),
     };
   }
@@ -268,8 +275,9 @@ export class HookEventHandler {
     if (normEvent.kind === 'sessionStart') {
       const sid = event.session_id.slice(0, 8);
       const source = normEvent.source ?? 'unknown';
-      const transcriptPath = normEvent.transcriptPath;
-      const cwd = normEvent.cwd;
+      const transcriptPath = normEvent.transcriptPath ?? normalized.where?.transcriptPath;
+      const cwd = normEvent.cwd ?? normalized.where?.cwd;
+      const label = normalized.where?.label;
       const tracked = this.isTrackedSession(transcriptPath, cwd);
       if (debug && tracked)
         console.log(`[Pixel Agents] Hook: SessionStart(source=${source}, session=${sid}...)`);
@@ -328,7 +336,7 @@ export class HookEventHandler {
       // Unknown session -- store as pending, create only when a confirmation event
       // arrives (Stop, Notification, PermissionRequest). This filters transient sessions
       // from Claude Code Extension which fire SessionStart + SessionEnd without any activity.
-      if (transcriptPath || cwd) {
+      if (transcriptPath || cwd || label) {
         // For --resume, clear dismissals so the file can be re-adopted
         if (normEvent.source === 'resume' && transcriptPath) {
           this.lifecycleCallbacks.onSessionResume?.(transcriptPath);
@@ -342,6 +350,7 @@ export class HookEventHandler {
           transcriptPath,
           cwd: cwd ?? '',
           providerId: provider.id,
+          ...(label ? { label } : {}),
           ...(normalized.process ? { process: normalized.process } : {}),
         });
       } else {
@@ -378,7 +387,11 @@ export class HookEventHandler {
         pending.sessionId,
         pending.transcriptPath,
         pending.cwd,
-        this.originOf(pendingProvider, normalized.process ?? pending.process),
+        this.originOf(
+          pendingProvider,
+          normalized.process ?? pending.process,
+          pending.cwd ? undefined : pending.label,
+        ),
       );
       // Re-process this event now that the agent exists
       this.handleEvent(_providerId, event);
@@ -393,13 +406,14 @@ export class HookEventHandler {
       normEvent.kind !== 'sessionEnd' &&
       this.findAgentId(event.session_id) === undefined
     ) {
-      const cwd = normalized.where?.cwd;
-      if (!cwd) return;
+      const cwd = normalized.where?.cwd ?? '';
+      const label = normalized.where?.label;
+      if (!cwd && !label) return;
       this.lifecycleCallbacks.onExternalSessionDetected?.(
         event.session_id,
         undefined,
         cwd,
-        this.originOf(provider, normalized.process),
+        this.originOf(provider, normalized.process, cwd ? undefined : label),
       );
       // Declined (another project): nothing more to do.
       if (this.findAgentId(event.session_id) === undefined) return;

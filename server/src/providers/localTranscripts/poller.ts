@@ -3,9 +3,9 @@
  * files those apps write. Hooks stay in charge when they fire: the server
  * gives each session to the first provider that reports it.
  *
- * An Agents Window turn updates the session WAL while it runs and writes the
- * JSONL afterwards, so a session with a newer WAL is shown as working even
- * before its transcript exists.
+ * An Agents Window turn grows a non-empty WAL while it runs and writes the
+ * JSONL afterwards, so a session with a live WAL is shown as working even
+ * before its transcript exists. A finished transcript is Done, not Thinking.
  */
 
 import * as fs from 'fs';
@@ -40,6 +40,10 @@ function readFile(file: string): string {
   }
 }
 
+function whereOf(session: { cwd: string; label: string }): { cwd?: string; label: string } {
+  return session.cwd ? { cwd: session.cwd, label: session.label } : { label: session.label };
+}
+
 /** One poller for a local transcript surface. */
 export function localTranscriptPoller(surface: TranscriptSurface): PollingProvider {
   const seen = new Map<string, SeenSession>();
@@ -63,12 +67,12 @@ export function localTranscriptPoller(surface: TranscriptSurface): PollingProvid
         const previous = seen.get(session.sessionId);
         const activity = session.transcriptPath.endsWith('.jsonl')
           ? readTranscriptActivity(readFile(session.transcriptPath))
-          : { sawTurn: true, turnEnded: false };
-        const where = { cwd: session.cwd };
+          : { sawTurn: session.inFlight, turnEnded: false };
+        const where = whereOf(session);
         if (!previous) {
           events.push({ sessionId: session.sessionId, event: { kind: 'sessionStart' }, where });
         }
-        if (session.inFlight || (!activity.turnEnded && !activity.tool && activity.sawTurn)) {
+        if (session.inFlight) {
           const toolId = `transcript-live-${session.sessionId}`;
           if (previous?.toolId !== toolId || previous.turnEnded) {
             events.push({
@@ -77,7 +81,7 @@ export function localTranscriptPoller(surface: TranscriptSurface): PollingProvid
               where,
             });
           }
-        } else if (activity.tool && activity.tool.id !== previous?.toolId) {
+        } else if (activity.tool && !activity.turnEnded && activity.tool.id !== previous?.toolId) {
           events.push({
             sessionId: session.sessionId,
             event: {
@@ -88,23 +92,26 @@ export function localTranscriptPoller(surface: TranscriptSurface): PollingProvid
             },
             where,
           });
-        } else if (!previous && activity.sawTurn && !activity.tool) {
-          events.push({
-            sessionId: session.sessionId,
-            event: {
-              kind: 'toolActivity',
-              toolId: `transcript-start-${session.sessionId}`,
-              toolName: THINKING_TOOL,
-            },
-            where,
-          });
+        } else if (!activity.turnEnded && activity.sawTurn && !activity.tool) {
+          const toolId = `transcript-live-${session.sessionId}`;
+          if (previous?.toolId !== toolId || previous.turnEnded) {
+            events.push({
+              sessionId: session.sessionId,
+              event: { kind: 'toolActivity', toolId, toolName: THINKING_TOOL },
+              where,
+            });
+          }
         }
         const turnEnded = !session.inFlight && activity.turnEnded;
         if (turnEnded && previous?.turnEnded !== true) {
           events.push({ sessionId: session.sessionId, event: { kind: 'turnEnd' }, where });
         }
         seen.set(session.sessionId, {
-          toolId: session.inFlight ? `transcript-live-${session.sessionId}` : activity.tool?.id,
+          toolId: session.inFlight
+            ? `transcript-live-${session.sessionId}`
+            : activity.turnEnded
+              ? undefined
+              : activity.tool?.id,
           turnEnded,
           mtimeMs: session.mtimeMs,
         });

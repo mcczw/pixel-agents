@@ -26,10 +26,15 @@ export const EXTERNAL_SCAN_INTERVAL_MS = 3000;
 export const LOCAL_TRANSCRIPT_POLL_INTERVAL_MS = EXTERNAL_SCAN_INTERVAL_MS;
 /** A hooks-only + launch waits this long for the CLI's own session id. */
 export const HOOKS_ONLY_LAUNCH_BIND_MS = 60_000;
-/** A local transcript session whose files have gone quiet this long leaves the office. */
-export const LOCAL_TRANSCRIPT_IDLE_END_MS = 30 * 60_000;
+/** A local transcript session whose files have gone quiet this long leaves the office.
+ *  Kept short so a finished chat disappears after its last real activity, not half an hour later. */
+export const LOCAL_TRANSCRIPT_IDLE_END_MS = 15_000;
 /** Only adopt JSONL files modified within this window */
 export const EXTERNAL_ACTIVE_THRESHOLD_MS = 120_000; // 2 minutes
+/** A chat with no real activity in this long gets no character. Opening a chat is not activity. */
+export const SESSION_ACTIVITY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/** Label for a session that has neither a workspace folder nor a title. */
+export const NO_FOLDER_LABEL = 'No folder';
 /** Remove external agents after this much inactivity */
 // export const EXTERNAL_STALE_TIMEOUT_MS = 300_000; // 5 minutes - deprecated
 export const EXTERNAL_STALE_CHECK_INTERVAL_MS = 30_000;
