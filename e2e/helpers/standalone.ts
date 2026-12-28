@@ -330,7 +330,10 @@ export async function launchStandalone(
       // declined (launches get no --mcp-config). The consent specs opt out
       // of both with seedHooksConsent: false.
       ...((options.seedHooksConsent ?? true)
-        ? { hooksConsent: { claude: 'granted' }, officeMcpConsent: 'declined' }
+        ? {
+            hooksConsent: { claude: 'granted', cursor: 'declined', grok: 'declined' },
+            officeMcpConsent: 'declined',
+          }
         : {}),
       ...options.seedConfig,
     };

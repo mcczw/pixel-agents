@@ -15,6 +15,7 @@ import { usePresence } from '../hooks/usePresence.js';
 import { useOfficeMcp } from '../officeMcp/useOfficeMcp.js';
 import { isBrowserRuntime } from '../runtime.js';
 import { useUsageBridge } from '../usage/useUsageBridge.js';
+import { useHooksStatus } from './hooksStatusStore.js';
 import { categoriesFor, type SettingsCategory, type SettingsFacts } from './settingsCategories.js';
 import type { SettingsEnv } from './settingsEnv.js';
 
@@ -58,10 +59,12 @@ export function SettingsWindow({
   useEscapeCloses(isOpen, onClose);
   const officeMcp = useOfficeMcp();
   const usage = useUsageBridge();
+  const hooks = useHooksStatus();
   const facts: SettingsFacts = {
     browser: isBrowserRuntime,
     officeMcpOffered: officeMcp.status !== undefined,
     providerName: usage.status?.providerName ?? DEFAULT_PROVIDER_NAME,
+    hookProviders: Object.keys(hooks.installed),
   };
   const categories = categoriesFor(facts);
   // The category open last, kept while the window is shut (App keeps it

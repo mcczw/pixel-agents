@@ -7,7 +7,7 @@ import { ExternalAssetsPage } from './pages/ExternalAssetsPage.js';
 import { GeneralPage } from './pages/GeneralPage.js';
 import { HelpPage } from './pages/HelpPage.js';
 import { OfficeMcpPage } from './pages/OfficeMcpPage.js';
-import { ProviderPage } from './pages/ProviderPage.js';
+import { CursorPage, GrokPage, ProviderPage } from './pages/ProviderPage.js';
 import { SoundPage } from './pages/SoundPage.js';
 import type { SettingsPageProps } from './settingsEnv.js';
 
@@ -23,6 +23,8 @@ export interface SettingsFacts {
   officeMcpOffered: boolean;
   /** The hook provider's display name ("Claude Code"). */
   providerName: string;
+  /** The providers whose hooks status the server reported (absent: none yet). */
+  hookProviders?: readonly string[];
 }
 
 /**
@@ -62,8 +64,20 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     pageTitle: () => 'Agent Labels',
     Page: AgentLabelsPage,
   },
-  // One per hook provider with something to configure; Claude Code is the only one.
+  // One per hook provider with something to configure.
   { id: 'claude-code', title: (facts) => facts.providerName, Page: ProviderPage },
+  {
+    id: 'cursor',
+    title: () => 'Cursor',
+    exists: (facts) => facts.hookProviders?.includes('cursor') ?? false,
+    Page: CursorPage,
+  },
+  {
+    id: 'grok',
+    title: () => 'Grok',
+    exists: (facts) => facts.hookProviders?.includes('grok') ?? false,
+    Page: GrokPage,
+  },
   {
     id: 'pixel-office-mcp',
     title: () => 'Pixel Office MCP',

@@ -130,7 +130,7 @@ export function buildSeedConfig(opts: SeedConfigOptions = {}): Record<string, un
     externalAssets: [],
     // Same baseline as the launch-level seed: skip the first-run consent prompt
     // so hook installation proceeds at startup (see e2e/helpers/launch.ts).
-    hooksConsent: { claude: 'granted' },
+    hooksConsent: { claude: 'granted', cursor: 'declined', grok: 'declined' },
     officeMcpConsent: 'declined',
   };
 }
