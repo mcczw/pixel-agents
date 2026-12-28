@@ -60,9 +60,10 @@ interface DirectoryModalProps {
  * Define a launch target from inside the office: a name, a filesystem path,
  * which Areas its agents belong in, and which characters they wear.
  *
- * The path is free text (a leading `~` is expanded host-side) and is validated
- * where the filesystem is — the host. This modal never guesses: it sends, then
- * waits. A rebroadcast Directory list means saved (the surface closes the
+ * The path is the folder's full path, or one under `~` (`~/code/my-project`,
+ * `~\source\repos\my-project`, `C:\Users\you\source\repos\my-project`). The
+ * host expands `~` and checks that folder. This modal never guesses: it sends,
+ * then waits. A rebroadcast Directory list means saved (the surface closes the
  * modal); `error` means refused, with nothing persisted.
  *
  * Typing an absolute path on a phone is the worst part of that flow, which is
@@ -196,10 +197,15 @@ export function DirectoryModal({
               <input
                 type="text"
                 value={path}
+                data-testid="directory-path"
                 placeholder="~/code/my-project"
                 onChange={(e) => setPath(e.target.value)}
                 className="text-sm py-2 px-4 bg-bg border-2 border-border rounded-none text-text"
               />
+              <span className="text-2xs text-text-muted leading-tight">
+                Full path to the folder. ~ is your home folder. On Windows, start with the drive,
+                for example C:\Users\you\source\repos\my-project.
+              </span>
             </label>
             {suggestions.length > 0 && (
               <div data-testid="directory-suggestions" className="flex flex-col gap-2">

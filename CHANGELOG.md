@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- **Add Directory path** — A Directory path is the folder's full path, or one under `~`. The folder checked is the one that path names.
+
 ## v1.7.0
 
 ### Features
