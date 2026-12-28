@@ -13,6 +13,7 @@
  */
 
 import type { AgentEvent, HookProvider } from '../../../../../core/src/provider.js';
+import { nativeHookPath } from '../shared/hookPaths.js';
 import { hookProcessOf } from '../shared/hookPayload.js';
 import {
   activityToolName,
@@ -40,11 +41,11 @@ function str(raw: Record<string, unknown>, key: string): string | undefined {
 /** The folder the session runs in: the tool's own cwd, else the first workspace root. */
 function cwdOf(raw: Record<string, unknown>): string | undefined {
   const cwd = str(raw, 'cwd');
-  if (cwd) return cwd;
+  if (cwd) return nativeHookPath(cwd);
   const roots = raw.workspace_roots;
   if (!Array.isArray(roots)) return undefined;
   const first = roots.find((r): r is string => typeof r === 'string' && r.length > 0);
-  return first;
+  return first === undefined ? undefined : nativeHookPath(first);
 }
 
 function sessionIdOf(raw: Record<string, unknown>): string | undefined {

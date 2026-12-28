@@ -7,21 +7,9 @@ This fork shows Cursor and Grok agents in the same office as Claude Code. Each a
 - **`grok`** in a terminal (labelled `Grok`)
 - **Claude Code**, exactly as before
 
-You don't launch these agents from the office. Start them as you always do, and they appear on their own through report-only hooks.
+Start these agents as you always do, and they appear on their own through report-only hooks. The office's **+** launches Claude Code only; a free PC opens a terminal to start `cursor-agent` or `grok` in.
 
-## Install the fork into Cursor
-
-1. Uninstall Pixel Agents from the Marketplace if you have it. Both copies use the same extension id, and the Marketplace copy would replace this one when it updates.
-2. Install the `.vsix`. Either run **Extensions: Install from VSIX…** from the command palette, or run this in a terminal:
-
-   ```bash
-   cursor --install-extension pixel-agents-1.7.0.vsix
-   ```
-
-3. In the Extensions view, open Pixel Agents' gear menu and turn off **Auto Update**, so a Marketplace release doesn't replace the fork.
-4. Open the **Pixel Agents** panel. The first-run Intro's choices step has one **Live updates** box per agent: Claude Code, Cursor and Grok. All three start ticked; untick the ones you don't use, then press Continue. One Intro answers all three. You can change any of them later under **Settings → Claude Code / Cursor / Grok → Instant Detection (Hooks)**.
-
-The same build also runs as the standalone browser office (`node dist/cli.js`, or `npx pixel-agents` once published), with the same hooks.
+Installing the extension (**Pixel Agents (MCC)**, `mcc.pixel-agents`), turning on live updates in the Intro, launching, the Windows notes and rolling the hooks back are in the [README's Getting started in Cursor](../README.md#getting-started-in-cursor). This page is the reference behind it. The same build also runs as the standalone browser office (`node dist/cli.js`), with the same hooks.
 
 ## What gets installed
 
@@ -31,7 +19,7 @@ The same build also runs as the standalone browser office (`node dist/cli.js`, o
 | Grok                            | `~/.grok/hooks/pixel-agents.json`, a file of its own. No file of yours is changed.                             | `SessionStart`, `SessionEnd`, `PostToolUse`, `PostToolUseFailure`, `Stop`, `StopFailure`, `Notification` |
 | Claude Code                     | `~/.claude/settings.json`, as before                                                                           | unchanged                                                                                                |
 
-Each hook runs a small Node script (`~/.pixel-agents/hooks/cursor-hook.js` or `grok-hook.js`) that posts the event to the Pixel Agents server on `127.0.0.1` and exits.
+Each hook runs a small script (`~/.pixel-agents/hooks/cursor-hook.js` or `grok-hook.js`) that posts the event to the Pixel Agents server on `127.0.0.1` and exits. It runs with `node` when that is on your PATH, and otherwise with the editor's own binary in Node mode (`ELECTRON_RUN_AS_NODE=1`). For Grok that entry names the program and the script with no shell in between. Every start of the extension rewrites the entries, so they follow the editor when an update moves it. See the [Windows notes](../README.md#windows-notes) for what the Cursor entry looks like there.
 
 **None of these hooks can block, approve or deny anything.** Only events that report what already happened are installed. Cursor's `preToolUse`, `beforeShellExecution`, `beforeMCPExecution`, `beforeReadFile` and `beforeSubmitPrompt` are left out, and so are Grok's `PreToolUse` and `UserPromptSubmit`. The Cursor script always prints `{}`, and a timeout or crash changes nothing. Prompts, replies, file contents and tool output are stripped before anything is sent: only tool names, file paths and commands go to the local server.
 
@@ -68,7 +56,7 @@ Characters are grouped by project: the git checkout a session runs in, so a work
 - **Cursor chats:** shown, but there's nothing to focus. Cursor doesn't expose its chat panels to extensions.
 - **Agents in an outside terminal (iTerm, tmux and so on):** shown when their folder belongs to the window, without a terminal to focus.
 
-Terminal matching uses `/proc` on Linux and `ps` on macOS. On Windows, agents still show up, but terminals aren't matched.
+Terminal matching uses `/proc` on Linux and `ps` on macOS. On Windows the hook asks PowerShell for the process table once per session, only when it runs inside an editor terminal, and caches the answer under `%TEMP%\pixel-agents-ancestry` ([Windows notes](../README.md#windows-notes)).
 
 ## Statuses
 
@@ -82,4 +70,4 @@ Terminal matching uses `/proc` on Linux and `ps` on macOS. On Windows, agents st
 
 ## Removing it
 
-Turn off each **Instant Detection (Hooks)** switch in Settings, then uninstall the extension. The switch for Cursor removes only Pixel Agents' entries from `~/.cursor/hooks.json`, and the switch for Grok deletes `~/.grok/hooks/pixel-agents.json`.
+Turn off an agent's **Instant Detection (Hooks)** switch in Settings, or uninstall the extension to remove all of them. The switch for Cursor removes only Pixel Agents' entries from `~/.cursor/hooks.json`, and the switch for Grok deletes `~/.grok/hooks/pixel-agents.json`. To do it by hand, see [Rolling back the hooks](../README.md#rolling-back-the-hooks).

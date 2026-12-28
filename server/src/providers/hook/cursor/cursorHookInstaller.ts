@@ -17,7 +17,8 @@ import * as path from 'path';
 
 import { HOOK_SCRIPTS_DIR } from '../../../constants.js';
 import { bundledScriptPath } from '../claude/bundledScripts.js';
-import { commandRunsScript } from '../claude/commandIdentity.js';
+import { chooseHookRuntime, hookShellCommand, runsHookScript } from '../shared/hookRuntime.js';
+import { renameWithRetry } from '../shared/renameWithRetry.js';
 import {
   CURSOR_HOOK_EVENTS,
   CURSOR_HOOK_SCRIPT_NAME,
@@ -69,17 +70,12 @@ export function cursorHooksPath(): string {
 const HOOK_PATH_SUFFIX = `/${HOOK_SCRIPTS_DIR}/${CURSOR_HOOK_SCRIPT_NAME}`;
 
 function isOurHook(hook: unknown): boolean {
-  return (
-    typeof hook === 'object' &&
-    hook !== null &&
-    typeof (hook as CursorHookDef).command === 'string' &&
-    commandRunsScript((hook as CursorHookDef).command as string, [HOOK_PATH_SUFFIX])
-  );
+  return runsHookScript(hook, HOOK_PATH_SUFFIX);
 }
 
 function makeHookDef(): CursorHookDef {
   return {
-    command: `node "${bundledScriptPath(CURSOR_HOOK_SCRIPT_NAME)}"`,
+    command: hookShellCommand(bundledScriptPath(CURSOR_HOOK_SCRIPT_NAME), chooseHookRuntime()),
     timeout: CURSOR_HOOK_TIMEOUT_S,
   };
 }
@@ -126,7 +122,7 @@ function backupOnce(hooksPath: string): void {
   }
 }
 
-function write(file: CursorHooksFile, expectedRaw: string | null): void {
+async function write(file: CursorHooksFile, expectedRaw: string | null): Promise<void> {
   const hooksPath = cursorHooksPath();
   const tmpPath = hooksPath + CURSOR_HOOKS_TMP_SUFFIX;
   fs.rmSync(tmpPath, { force: true });
@@ -139,7 +135,7 @@ function write(file: CursorHooksFile, expectedRaw: string | null): void {
     fs.writeFileSync(tmpPath, JSON.stringify(file, null, 2) + '\n', { mode });
     fs.chmodSync(tmpPath, mode);
     if (readRaw() !== expectedRaw) throw new ConcurrentWriteError();
-    fs.renameSync(tmpPath, hooksPath);
+    await renameWithRetry(tmpPath, hooksPath);
   } catch (e) {
     fs.rmSync(tmpPath, { force: true });
     throw e;
@@ -158,7 +154,7 @@ async function mutate(change: (file: CursorHooksFile) => boolean): Promise<boole
     const file = parse(raw);
     if (!change(file)) return false;
     try {
-      write(file, raw);
+      await write(file, raw);
       return true;
     } catch (e) {
       if (!(e instanceof ConcurrentWriteError)) throw e;

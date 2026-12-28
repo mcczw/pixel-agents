@@ -75,7 +75,7 @@ New detail goes in the doc, not here: add to `CLAUDE.md` only what a newcomer mu
 
 Two artifacts from one source tree:
 
-- **VS Code extension** (`.vsix`) — `pablodelucca.pixel-agents` on VS Code Marketplace and Open VSX. Bundles VS Code adapter + webview SPA + assets + hook scripts.
+- **VS Code extension** (`.vsix`) — this fork is `mcc.pixel-agents` ("Pixel Agents (MCC)"), installed from a `.vsix`; upstream is `pablodelucca.pixel-agents` on VS Code Marketplace and Open VSX. Bundles VS Code adapter + webview SPA + assets + hook scripts.
 - **npm package** (`pixel-agents`) — `npx pixel-agents [--port 3100]` runs the Fastify server and serves the SPA on the same port. Bundles CLI + webview SPA + assets + hook scripts + `core/asyncapi.yaml` (so third-party clients can regenerate from it).
 
 `package.json:files` allowlist controls the npm tarball: `dist/cli.js{,.map}`, `dist/webview/`, `dist/assets/`, `dist/hooks/`, `core/asyncapi.yaml`, `icon.png`. `dist/extension.js` is intentionally excluded since the VS Code entry ships through the `.vsix`.
@@ -636,7 +636,7 @@ Supporting: `wall-tile-editor.html` (wall sprite editing), `jsonl-viewer.html` (
 
 ## Project Identity
 
-- Extension ID: `pablodelucca.pixel-agents` (VS Code Marketplace + Open VSX)
+- Extension ID: `mcc.pixel-agents` (this fork, not published; upstream: `pablodelucca.pixel-agents` on VS Code Marketplace + Open VSX). Command ids, `pixel-agents.*` settings and `~/.pixel-agents/` are shared with upstream, so the two shouldn't run side by side
 - npm package: `pixel-agents` (CLI bin: `pixel-agents`)
 - GitHub: `https://github.com/pixel-agents-hq/pixel-agents`
 - License: MIT

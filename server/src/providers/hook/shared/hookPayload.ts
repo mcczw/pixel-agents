@@ -59,6 +59,28 @@ function firstString(raw: Record<string, unknown>, keys: readonly string[]): str
   return undefined;
 }
 
+/**
+ * The payload object a CLI wrote to the hook's stdin, or null when it isn't
+ * one. Cursor on Windows pipes it through PowerShell, which prefixes a UTF-8
+ * byte order mark that JSON.parse rejects.
+ */
+export function parseHookInput(text: string): Record<string, unknown> | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    return null;
+  }
+  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : null;
+}
+
+/** The session a raw payload names, in whichever spelling its CLI uses. */
+export function hookSessionIdOf(raw: Record<string, unknown>): string | undefined {
+  return firstString(raw, ['session_id', 'sessionId', 'conversation_id']);
+}
+
 function slimInput(input: unknown): unknown {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return input;
   const out: Record<string, unknown> = {};
@@ -82,7 +104,7 @@ export function prepareHookPayload(
   raw: Record<string, unknown>,
   processInfo: HookProcessInfo | undefined,
 ): Record<string, unknown> | null {
-  const sessionId = firstString(raw, ['session_id', 'sessionId', 'conversation_id']);
+  const sessionId = hookSessionIdOf(raw);
   const eventName = firstString(raw, ['hook_event_name', 'hookEventName']);
   if (!sessionId || !eventName) return null;
   const out: Record<string, unknown> = {};

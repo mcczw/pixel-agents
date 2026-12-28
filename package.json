@@ -1,12 +1,12 @@
 {
   "name": "pixel-agents",
-  "displayName": "Pixel Agents",
-  "description": "Pixel art office where your Claude Code agents come to life as animated characters",
+  "displayName": "Pixel Agents (MCC)",
+  "description": "Pixel art office where your Claude Code, Cursor and Grok agents come to life as animated characters",
   "version": "1.7.0",
-  "publisher": "pablodelucca",
+  "publisher": "mcc",
   "repository": {
     "type": "git",
-    "url": "https://github.com/pixel-agents-hq/pixel-agents"
+    "url": "https://github.com/mcczw/pixel-agents"
   },
   "homepage": "https://pixel-agents.com",
   "workspaces": [
