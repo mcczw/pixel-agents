@@ -79,7 +79,7 @@ Open the **Pixel Agents** panel (command palette: **Pixel Agents: Show Panel**).
 
 ### 3. Start your agents
 
-Start your agents the way you always do. Each one appears with its first event, sits at a desk, animates while it works, and shows **Done** when its turn ends.
+Start your agents the way you always do. Each one appears with its first event, sits at a desk, animates while it works, and shows **Done** when its turn ends. A chat with no real activity in the last day does not get a character, and opening an old chat does not count as activity. An Agents Window chat with no workspace folder is labelled with its title, or `No folder` when it has none.
 
 | You start                                          | Its character is labelled | Click it to                   |
 | -------------------------------------------------- | ------------------------- | ----------------------------- |

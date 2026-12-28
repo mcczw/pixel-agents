@@ -13,7 +13,14 @@ import * as fs from 'fs';
 import { createRequire } from 'module';
 import * as path from 'path';
 
+import { isAgentHostProjectPath } from './hostPath.js';
+
 const nodeRequire = createRequire(__filename);
+
+function usableWorkspace(item: string): string | undefined {
+  if (!item || isAgentHostProjectPath(item)) return undefined;
+  return item;
+}
 
 function workspaceFrom(value: unknown): string | undefined {
   if (typeof value === 'string' && value.length > 0) {
@@ -28,11 +35,15 @@ function workspaceFrom(value: unknown): string | undefined {
   const paths = record.workspacePaths ?? record.workspace_paths;
   if (Array.isArray(paths)) {
     const first = paths.find((item): item is string => typeof item === 'string' && item.length > 0);
-    if (first) return first;
+    const workspace = first ? usableWorkspace(first) : undefined;
+    if (workspace) return workspace;
   }
   for (const key of ['cwd', 'projectDir', 'workspacePath']) {
     const item = record[key];
-    if (typeof item === 'string' && item.length > 0 && path.isAbsolute(item)) return item;
+    if (typeof item === 'string' && item.length > 0 && path.isAbsolute(item)) {
+      const workspace = usableWorkspace(item);
+      if (workspace) return workspace;
+    }
   }
   return undefined;
 }

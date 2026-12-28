@@ -43,6 +43,7 @@ import {
   GLOBAL_SCAN_ACTIVE_MAX_AGE_MS,
   GLOBAL_SCAN_ACTIVE_MIN_SIZE,
   PROJECT_SCAN_INTERVAL_MS,
+  SESSION_ACTIVITY_MAX_AGE_MS,
 } from './constants.js';
 import { clearContextUsage, seedContextUsage } from './contextUsage.js';
 import type { DismissalTracker } from './dismissalTracker.js';
@@ -1081,7 +1082,12 @@ export function adoptExternalSessionFromHook(
   onAgentCreated?: (agent: AgentState) => void,
   /** A hooks-only agent's provider, the label it is shown with, and the
    *  project it is grouped under. */
-  origin?: { providerId: string; nickname?: string; project?: SessionProject },
+  origin?: {
+    providerId: string;
+    nickname?: string;
+    project?: SessionProject;
+    directoryName?: string;
+  },
 ): void {
   if (transcriptPath) {
     // File-based provider (Claude, Codex): adopt with JSONL file watching
@@ -1131,10 +1137,11 @@ export function adoptExternalSessionFromHook(
     const id = nextAgentIdRef.current++;
     // An office Directory's worktree first; else the project the session's
     // git checkout belongs to (a worktree anywhere groups under its repo).
-    const located = worktreeAttribution(cwd, undefined);
+    const located = cwd ? worktreeAttribution(cwd, undefined) : undefined;
     const project = origin?.project;
     const groupFolder = project?.projectRoot ?? cwd;
     const directoryName =
+      origin?.directoryName ??
       located?.directoryName ??
       directoryNameResolver?.({ cwd: groupFolder }) ??
       (groupFolder ? path.basename(groupFolder) : undefined);
@@ -1435,6 +1442,7 @@ export function scanExternalDir(
     try {
       const stat = fs.statSync(file);
       if (now - stat.mtimeMs > EXTERNAL_ACTIVE_THRESHOLD_MS) continue;
+      if (now - stat.mtimeMs > SESSION_ACTIVITY_MAX_AGE_MS) continue;
     } catch {
       continue;
     }
@@ -1541,6 +1549,7 @@ function scanGlobalProjectDirs(
         const stat = fs.statSync(file);
         if (stat.size < GLOBAL_SCAN_ACTIVE_MIN_SIZE) continue;
         if (now - stat.mtimeMs > GLOBAL_SCAN_ACTIVE_MAX_AGE_MS) continue;
+        if (now - stat.mtimeMs > SESSION_ACTIVITY_MAX_AGE_MS) continue;
       } catch {
         continue;
       }

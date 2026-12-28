@@ -23,7 +23,7 @@ import { isPersistedSpawnChild, restoredAgentInit } from './agentPersistence.js'
 import { createAgentState } from './agentState.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import { pausedSpawnFate } from './backgroundSpawns.js';
-import { PAUSED_SPAWN_CHECK_INTERVAL_MS } from './constants.js';
+import { NO_FOLDER_LABEL, PAUSED_SPAWN_CHECK_INTERVAL_MS } from './constants.js';
 import { DismissalTracker } from './dismissalTracker.js';
 import {
   adoptExternalSessionFromHook,
@@ -49,7 +49,9 @@ import { HookEventHandler } from './hookEventHandler.js';
 import { claimHooksOnlyLaunch } from './launchBind.js';
 import { assignPaletteIfNeeded } from './paletteAssigner.js';
 import { PathSet, pathsMatch } from './pathKey.js';
+import { isAgentHostProjectPath } from './providers/localTranscripts/hostPath.js';
 import { type PollingHandle, pollingHookShim, startPolling } from './providers/polling.js';
+import { transcriptActiveWithinDay } from './sessionActivity.js';
 import { sessionProjectOf } from './sessionProject.js';
 import { SessionRouter } from './sessionRouter.js';
 import { SubagentWatch } from './subagentWatch.js';
@@ -363,13 +365,14 @@ export class AgentRuntime {
   private adoptHooksOnlySession(sessionId: string, cwd: string, origin: SessionOrigin): void {
     const terminal = this.hooksOnlyHost.terminalFor?.(origin.process);
     const fromTerminal = terminal !== undefined || Boolean(origin.process?.termProgram);
-    const project = sessionProjectOf(cwd);
+    const folder = cwd && !isAgentHostProjectPath(cwd) ? cwd : '';
+    const project = folder ? sessionProjectOf(folder) : undefined;
     const tracked =
       terminal !== undefined ||
       this.watchAllSessions.current ||
-      this.hooksOnlyHost.isOwnFolder?.(cwd) === true ||
-      this.hooksOnlyHost.isOwnFolder?.(project.projectRoot) === true ||
-      isTrackedProjectDir(cwd);
+      (folder !== '' && this.hooksOnlyHost.isOwnFolder?.(folder) === true) ||
+      (project !== undefined && this.hooksOnlyHost.isOwnFolder?.(project.projectRoot) === true) ||
+      (folder !== '' && isTrackedProjectDir(folder));
     if (!tracked) {
       console.log(
         `[Pixel Agents] Hook: ${origin.providerId} session ${sessionId.slice(0, 8)}... not adopted ` +
@@ -377,14 +380,14 @@ export class AgentRuntime {
       );
       return;
     }
-    const launchedId = claimHooksOnlyLaunch(cwd);
+    const launchedId = folder ? claimHooksOnlyLaunch(folder) : undefined;
     if (launchedId !== undefined) {
       const launched = this.store.get(launchedId);
       if (launched) {
         this.unregisterAgent(launched.sessionId);
         launched.sessionId = sessionId;
         launched.providerId = origin.providerId;
-        launched.cwd = cwd;
+        launched.cwd = folder;
         this.registerAgent(sessionId, launchedId);
         this.store.persist();
         return;
@@ -393,7 +396,7 @@ export class AgentRuntime {
     adoptExternalSessionFromHook(
       sessionId,
       undefined,
-      cwd,
+      folder,
       this.knownJsonlFiles,
       this.store.nextAgentId,
       this.store,
@@ -410,6 +413,7 @@ export class AgentRuntime {
         providerId: origin.providerId,
         nickname: (fromTerminal && origin.terminalDisplayName) || origin.displayName,
         project,
+        directoryName: folder ? undefined : (origin.directoryName ?? NO_FOLDER_LABEL),
       },
     );
   }
@@ -675,6 +679,7 @@ export class AgentRuntime {
       if (isPersistedSpawnChild(p)) continue;
       try {
         if (!fs.existsSync(p.jsonlFile)) continue;
+        if (!transcriptActiveWithinDay(p.jsonlFile)) continue;
       } catch {
         continue;
       }

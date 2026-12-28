@@ -1,26 +1,31 @@
 /**
  * Find recently written local transcripts and the folder each session runs in.
  *
- * Agents Window sessions under `agent-host-daemon` create the session folder
- * and its WAL at the start of a turn. `meta.json` and the JSONL arrive when
- * the turn ends, so a scan that waited for the transcript would miss the
- * character while the agent is working.
+ * Agents Window sessions under `agent-host-daemon` grow a non-empty WAL while
+ * a turn runs. `meta.json` and the JSONL arrive when the turn ends, so a scan
+ * that waited for the transcript would miss the character while the agent is
+ * working. Opening a chat can create a 0-byte WAL; that is not a turn.
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { EXTERNAL_ACTIVE_THRESHOLD_MS } from '../../constants.js';
+import { EXTERNAL_ACTIVE_THRESHOLD_MS, NO_FOLDER_LABEL } from '../../constants.js';
+import { activityWithinDay } from '../../sessionActivity.js';
 import { execConfigWorkspace } from './execConfig.js';
+import { isAgentHostProjectPath } from './hostPath.js';
 import type { TranscriptRoot, TranscriptSurface } from './roots.js';
 
 export interface LocalTranscriptSession {
   sessionId: string;
   surface: TranscriptSurface;
   transcriptPath: string;
+  /** The user's workspace folder, or empty when the session has none. */
   cwd: string;
+  /** Folder basename, else the session title, else `No folder`. */
+  label: string;
   mtimeMs: number;
-  /** The WAL is newer than the JSONL, or the JSONL is not written yet. */
+  /** A non-empty WAL is newer than the JSONL, or the JSONL is not written yet. */
   inFlight: boolean;
 }
 
@@ -37,18 +42,37 @@ function readJson(file: string): Record<string, unknown> | null {
   }
 }
 
+function usableWorkspace(value: string | undefined): string | undefined {
+  if (!value || isAgentHostProjectPath(value)) return undefined;
+  return value;
+}
+
 function workspaceOf(meta: Record<string, unknown> | null): string | undefined {
   if (!meta) return undefined;
   const paths = meta.workspacePaths ?? meta.workspace_paths;
   if (Array.isArray(paths)) {
     const first = paths.find((item): item is string => typeof item === 'string' && item.length > 0);
-    if (first) return first;
+    const workspace = usableWorkspace(first);
+    if (workspace) return workspace;
   }
   for (const key of ['cwd', 'workspacePath', 'workspace_path', 'projectPath', 'project_path']) {
     const value = meta[key];
-    if (typeof value === 'string' && value.length > 0) return value;
+    if (typeof value === 'string' && value.length > 0) {
+      const workspace = usableWorkspace(value);
+      if (workspace) return workspace;
+    }
   }
   return undefined;
+}
+
+function titleOf(meta: Record<string, unknown> | null): string | undefined {
+  const title = meta?.title;
+  return typeof title === 'string' && title.trim().length > 0 ? title.trim() : undefined;
+}
+
+function labelOf(cwd: string | undefined, title: string | undefined): string {
+  if (cwd) return path.basename(cwd) || cwd;
+  return title ?? NO_FOLDER_LABEL;
 }
 
 function listDirs(dir: string): string[] {
@@ -81,14 +105,19 @@ function statMs(file: string): number | undefined {
   }
 }
 
-function newestMs(files: string[]): number | undefined {
-  let newest: number | undefined;
-  for (const file of files) {
-    const ms = statMs(file);
-    if (ms === undefined) continue;
-    if (newest === undefined || ms > newest) newest = ms;
+function statOf(file: string): fs.Stats | undefined {
+  try {
+    return fs.statSync(file);
+  } catch {
+    return undefined;
   }
-  return newest;
+}
+
+/** A WAL written by a running turn. Opening a chat can leave a 0-byte WAL. */
+function liveWal(file: string): { mtimeMs: number } | undefined {
+  const stat = statOf(file);
+  if (!stat || stat.size === 0) return undefined;
+  return { mtimeMs: stat.mtimeMs };
 }
 
 function pushSession(
@@ -98,7 +127,8 @@ function pushSession(
   activeWithinMs: number,
 ): void {
   if (session.sessionId.startsWith('bc-')) return;
-  if (!session.cwd) return;
+  if (!session.cwd && !session.label) return;
+  if (!activityWithinDay(session.mtimeMs, now)) return;
   if (now - session.mtimeMs > activeWithinMs) return;
   into.push(session);
 }
@@ -143,31 +173,22 @@ function scanAgentHost(
     const meta = readJson(metaPath);
     if (meta?.isArchived === true) continue;
     const cwd = workspaceOf(meta) ?? execConfigWorkspace(root, sessionId);
-    if (!cwd) continue;
     const transcript = findTranscript(root, sessionId);
-    const walMs = statMs(path.join(sessionDir, 'session.sqlite-wal'));
-    const sqliteMs = statMs(path.join(sessionDir, 'session.sqlite'));
-    const metaMs = typeof meta?.updatedAtMs === 'number' ? meta.updatedAtMs : statMs(metaPath);
-    const mtimeMs = newestMs(
-      [
-        transcript?.file,
-        metaPath,
-        path.join(sessionDir, 'session.sqlite-wal'),
-        path.join(sessionDir, 'session.sqlite'),
-      ].filter((file): file is string => typeof file === 'string'),
-    );
-    const activityMs = Math.max(mtimeMs ?? 0, metaMs ?? 0, walMs ?? 0, sqliteMs ?? 0);
+    const wal = liveWal(path.join(sessionDir, 'session.sqlite-wal'));
+    const activityMs = Math.max(transcript?.mtimeMs ?? 0, wal?.mtimeMs ?? 0);
     if (activityMs === 0) continue;
     const inFlight =
-      walMs !== undefined && (transcript === undefined || walMs > transcript.mtimeMs);
+      wal !== undefined && (transcript === undefined || wal.mtimeMs > transcript.mtimeMs);
+    const label = labelOf(cwd, titleOf(meta));
     seen.add(sessionId);
     pushSession(
       into,
       {
         sessionId,
         surface,
-        transcriptPath: transcript?.file ?? metaPath,
-        cwd,
+        transcriptPath: transcript?.file ?? path.join(sessionDir, 'session.sqlite-wal'),
+        cwd: cwd ?? '',
+        label,
         mtimeMs: activityMs,
         inFlight,
       },
@@ -188,15 +209,16 @@ function scanAgentHost(
       if (!file) continue;
       const mtimeMs = statMs(file);
       if (mtimeMs === undefined) continue;
-      const cwd = execConfigWorkspace(root, sessionId);
-      if (!cwd) continue;
+      const meta = readJson(path.join(root, 'sessions', sessionId, 'meta.json'));
+      const cwd = workspaceOf(meta) ?? execConfigWorkspace(root, sessionId);
       pushSession(
         into,
         {
           sessionId,
           surface,
           transcriptPath: file,
-          cwd,
+          cwd: cwd ?? '',
+          label: labelOf(cwd, titleOf(meta)),
           mtimeMs,
           inFlight: false,
         },
@@ -225,10 +247,18 @@ function scanCursorProjects(
       const mtimeMs = statMs(file);
       if (mtimeMs === undefined) continue;
       const sidecar = readJson(path.join(root, slug, 'workspace.json'));
-      const cwd = workspaceOf(sidecar) ?? slug;
+      const cwd = usableWorkspace(workspaceOf(sidecar)) ?? slug;
       pushSession(
         into,
-        { sessionId, surface: 'cursor', transcriptPath: file, cwd, mtimeMs, inFlight: false },
+        {
+          sessionId,
+          surface: 'cursor',
+          transcriptPath: file,
+          cwd,
+          label: labelOf(cwd, undefined),
+          mtimeMs,
+          inFlight: false,
+        },
         now,
         activeWithinMs,
       );
@@ -272,6 +302,7 @@ function scanLegacyGrokSessions(
           surface: 'grok-build',
           transcriptPath: file,
           cwd,
+          label: labelOf(cwd, undefined),
           mtimeMs,
           inFlight: false,
         },
