@@ -26,6 +26,10 @@ _Avoid_: guest mode, watch-only, untokened (that's how it happens, not what it i
 An AI coding session tracked by Pixel Agents, whether spawned from the office or adopted from an external terminal.
 _Avoid_: bot, terminal (as a synonym), session (as a synonym)
 
+**Cloud agent**:
+A Cursor agent the office reads from the Cloud Agents API once a key is stored in Settings. Coordinators and the agents they started are both cloud agents. Shown as a character, grouped by Project; a click opens its cursor.com page. The office does not start, message or stop one.
+_Avoid_: background agent (that's a hook flag), composer
+
 **Headless agent**:
 An agent with no terminal in an office that runs terminals — a session adopted from outside it (a non-interactive run, one brought in by Watch All Sessions), in VS Code and standalone alike. In an office that runs no terminal at all (standalone `--no-terminal`) every agent is adopted and none is headless. A full citizen: it has a seat and can be selected, but there is no terminal to focus. Agents it spawns are sub-agents or teammates like anyone else's. Optionally drawn as a Ghost.
 

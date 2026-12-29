@@ -9,6 +9,8 @@ import type {
 import type { AgentStateStore } from './agentStateStore.js';
 import { SESSION_END_GRACE_MS } from './constants.js';
 import { pathsMatch } from './pathKey.js';
+import { CLOUD_AGENTS_PROVIDER_ID, isCloudAgentId } from './providers/cloudAgents/ids.js';
+import { cloudAgentsKeyIsSet } from './providers/cloudAgents/keyStore.js';
 import type { SessionRouter } from './sessionRouter.js';
 import { getInlineTeammates, hasInlineTeammates, hasPromotedBackgroundAgent } from './teamUtils.js';
 import { cancelPermissionTimer, cancelWaitingTimer } from './timerManager.js';
@@ -46,6 +48,8 @@ export interface SessionOrigin {
   terminalDisplayName?: string;
   /** Shown as the Directory when the session has no workspace folder. */
   directoryName?: string;
+  /** The session's own name (a cloud agent's), used as its Nickname. */
+  nickname?: string;
   process?: HookProcessInfo;
 }
 
@@ -163,6 +167,7 @@ export class HookEventHandler {
     provider: HookProvider,
     process?: HookProcessInfo,
     directoryName?: string,
+    nickname?: string,
   ): SessionOrigin {
     return {
       providerId: provider.id,
@@ -172,6 +177,7 @@ export class HookEventHandler {
         ? { terminalDisplayName: provider.terminalDisplayName }
         : {}),
       ...(directoryName ? { directoryName } : {}),
+      ...(nickname ? { nickname } : {}),
       ...(process ? { process } : {}),
     };
   }
@@ -245,6 +251,19 @@ export class HookEventHandler {
     // the Claude and Cursor hooks too). The hook scripts stand down for each
     // other; this is the backstop: a session belongs to the provider that
     // reported it first, and another provider's events for it are dropped.
+    // When the Cloud agents source has a key, it is in charge of `bc-` ids:
+    // a hook that reports the same id is dropped, even if it arrived first.
+    if (
+      isCloudAgentId(normalized.sessionId) &&
+      provider.id !== CLOUD_AGENTS_PROVIDER_ID &&
+      cloudAgentsKeyIsSet()
+    ) {
+      if (debug)
+        console.log(
+          `[Pixel Agents] Hook: ${event.hook_event_name} from ${provider.id} for cloud agent ${normalized.sessionId.slice(0, 8)}... dropped`,
+        );
+      return;
+    }
     const owner = this.ownerOf(event.session_id);
     if (owner !== undefined && owner !== provider.id) {
       if (debug)
@@ -356,6 +375,7 @@ export class HookEventHandler {
           cwd: cwd ?? '',
           providerId: provider.id,
           ...(label ? { label } : {}),
+          ...(normalized.where?.nickname ? { nickname: normalized.where.nickname } : {}),
           ...(normalized.process ? { process: normalized.process } : {}),
         });
       } else {
@@ -396,6 +416,7 @@ export class HookEventHandler {
           pendingProvider,
           normalized.process ?? pending.process,
           pending.cwd ? undefined : pending.label,
+          pending.nickname,
         ),
       );
       // Re-process this event now that the agent exists
@@ -413,12 +434,13 @@ export class HookEventHandler {
     ) {
       const cwd = normalized.where?.cwd ?? '';
       const label = normalized.where?.label;
+      const nickname = normalized.where?.nickname;
       if (!cwd && !label) return;
       this.lifecycleCallbacks.onExternalSessionDetected?.(
         event.session_id,
         undefined,
         cwd,
-        this.originOf(provider, normalized.process, cwd ? undefined : label),
+        this.originOf(provider, normalized.process, cwd ? undefined : label, nickname),
       );
       // Declined (another project): nothing more to do.
       if (this.findAgentId(event.session_id) === undefined) return;
@@ -500,7 +522,7 @@ export class HookEventHandler {
       case 'turnEnd':
         // Stop (-> "Done"). awaitingInput is a provider's word that the turn
         // ended on a question (-> "Waiting for input"); Claude never sets it.
-        return this.handleStop(agent, agentId, normEvent.awaitingInput === true);
+        return this.handleStop(agent, agentId, normEvent.awaitingInput === true, normEvent.outcome);
       case 'subagentTurnEnd':
         // Handles TeammateIdle AND TaskCompleted -- both normalize here. The normalized
         // `reason` field discriminates; the team-provider's extractTeammateNameFromEvent(raw)
@@ -860,8 +882,13 @@ export class HookEventHandler {
   }
 
   /** Handle Stop: Claude finished responding, mark agent as waiting. */
-  private handleStop(agent: AgentState, agentId: number, awaitingInput = false): void {
-    this.markAgentWaiting(agent, agentId, awaitingInput);
+  private handleStop(
+    agent: AgentState,
+    agentId: number,
+    awaitingInput = false,
+    outcome?: 'failed' | 'cancelled',
+  ): void {
+    this.markAgentWaiting(agent, agentId, awaitingInput, outcome);
   }
 
   /**
@@ -943,7 +970,12 @@ export class HookEventHandler {
    * agents), cancels timers, and notifies the webview. Same logic as the turn_duration
    * handler in transcriptParser.ts.
    */
-  private markAgentWaiting(agent: AgentState, agentId: number, awaitingInput = false): void {
+  private markAgentWaiting(
+    agent: AgentState,
+    agentId: number,
+    awaitingInput = false,
+    outcome?: 'failed' | 'cancelled',
+  ): void {
     cancelWaitingTimer(agentId, this.waitingTimers);
     cancelPermissionTimer(agentId, this.permissionTimers);
 
@@ -991,7 +1023,7 @@ export class HookEventHandler {
     agent.permissionSent = false;
     agent.hadToolsInTurn = false;
     agent.currentHookToolId = undefined;
-    this.agents.setAgentStatus(agentId, { active: false, awaitingInput });
+    this.agents.setAgentStatus(agentId, { active: false, awaitingInput, outcome });
   }
 
   /** Clean up timers and maps. Called when the extension disposes. */

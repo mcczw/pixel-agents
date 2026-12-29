@@ -1383,6 +1383,7 @@ export class OfficeState {
       const turnEnded = !active && ch.isActive;
       if (active !== ch.isActive) ch.handPlaced = false;
       ch.isActive = active;
+      if (active) ch.turnOutcome = undefined;
       // Only a turn that just ended stands the agent up: one already at rest
       // (restored, or told again on a reconnect) keeps resting.
       if (turnEnded) {
@@ -1473,11 +1474,12 @@ export class OfficeState {
     if (ch) ch.waitingAwaitingInput = false;
   }
 
-  showWaitingBubble(id: number, awaitingInput = false): void {
+  showWaitingBubble(id: number, awaitingInput = false, outcome?: 'failed' | 'cancelled'): void {
     const ch = this.characters.get(id);
     if (ch) {
       ch.bubbleType = 'waiting';
       ch.waitingAwaitingInput = awaitingInput;
+      ch.turnOutcome = outcome;
       ch.permissionPending = false;
       ch.bubbleTimer = WAITING_BUBBLE_DURATION_SEC;
     }

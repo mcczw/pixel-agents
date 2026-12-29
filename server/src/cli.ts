@@ -42,6 +42,8 @@ import { composeOfficeMcp, type OfficeMcpFeature } from './mcp/composeOfficeMcp.
 import { terminalGuard } from './mcp/messaging.js';
 import type { OfficePlaceFacts } from './officeFacts.js';
 import { isInsideFolder } from './pathKey.js';
+import { bindCloudAgentsPoll } from './providers/cloudAgents/keyStore.js';
+import { cloudAgentsPoller } from './providers/cloudAgents/poller.js';
 import {
   claudeProvider,
   copyProviderHookScript,
@@ -373,6 +375,14 @@ async function main(): Promise<void> {
         listDirectoryLocations([hostDirectory()]).some((d) => isInsideFolder(d.path, cwd)),
     });
     for (const poller of localTranscriptPollers()) runtime.addPollingProvider(poller);
+    bindCloudAgentsPoll(
+      runtime.addPollingProvider(
+        cloudAgentsPoller({
+          isDismissed: (sessionId) => runtime.dismissalTracker.isCloudDismissed(sessionId),
+          clearDismissal: (sessionId) => runtime.dismissalTracker.clearCloudDismissal(sessionId),
+        }),
+      ),
+    );
 
     // Agents whose terminals outlived the last server (--pty-host): back in
     // the office before any browser connects.

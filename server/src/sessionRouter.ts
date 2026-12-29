@@ -9,6 +9,8 @@ export interface PendingExternalSession {
   cwd: string;
   /** Shown as the Directory when the session has no workspace folder. */
   label?: string;
+  /** The session's own name, when SessionStart carried one (a cloud agent). */
+  nickname?: string;
   /** The provider whose SessionStart this was (undefined = the runtime's default). */
   providerId?: string;
   /** The process the SessionStart hook ran under, when its script reported it. */

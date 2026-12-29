@@ -330,7 +330,7 @@ export class AgentRuntime {
         const agent = this.store.get(agentId);
         if (!agent) return;
         this.dismissalTracker.clearSeededMtime(agent.jsonlFile);
-        this.dismissalTracker.dismiss(agent.jsonlFile);
+        this.dismissAgent(agent);
         // Covers real team leads AND leads of background teammates (which
         // have children but no teamName). No-op when childless.
         this.removeTeammates(agentId);
@@ -367,7 +367,10 @@ export class AgentRuntime {
     const fromTerminal = terminal !== undefined || Boolean(origin.process?.termProgram);
     const folder = cwd && !isAgentHostProjectPath(cwd) ? cwd : '';
     const project = folder ? sessionProjectOf(folder) : undefined;
+    const cloud = origin.providerId === 'cursor-cloud';
+    if (cloud && this.dismissalTracker.isCloudDismissed(sessionId)) return;
     const tracked =
+      cloud ||
       terminal !== undefined ||
       this.watchAllSessions.current ||
       (folder !== '' && this.hooksOnlyHost.isOwnFolder?.(folder) === true) ||
@@ -411,7 +414,8 @@ export class AgentRuntime {
       },
       {
         providerId: origin.providerId,
-        nickname: (fromTerminal && origin.terminalDisplayName) || origin.displayName,
+        nickname:
+          origin.nickname || (fromTerminal && origin.terminalDisplayName) || origin.displayName,
         project,
         directoryName: folder ? undefined : (origin.directoryName ?? NO_FOLDER_LABEL),
       },
@@ -506,7 +510,7 @@ export class AgentRuntime {
     const agent = this.store.get(teammateId);
     if (!agent) return;
     console.log(`[Pixel Agents] Removing teammate ${teammateId} (source: ${source})`);
-    this.dismissalTracker.dismiss(agent.jsonlFile);
+    this.dismissAgent(agent);
     // Background teammates (spawnToolUseId set) share the LEAD's session id;
     // unregistering it would knock the lead itself out of the session router.
     if (!agent.spawnToolUseId) {
@@ -551,8 +555,17 @@ export class AgentRuntime {
     if (!agent) return;
     this.removeTeammates(id);
     this.subagentWatch.removeByLead(id);
-    this.dismissalTracker.dismiss(agent.jsonlFile);
+    this.dismissAgent(agent);
     this.removeAgent(id);
+  }
+
+  /** Remember a closed agent so a poll or scanner does not bring it straight back. */
+  dismissAgent(agent: AgentState): void {
+    if (agent.providerId === 'cursor-cloud' && agent.sessionId) {
+      this.dismissalTracker.dismissCloud(agent.sessionId);
+      return;
+    }
+    this.dismissalTracker.dismiss(agent.jsonlFile);
   }
 
   /** Remove all teammates of a lead agent. */
@@ -567,7 +580,7 @@ export class AgentRuntime {
       const agent = this.store.get(id);
       if (agent) {
         console.log(`[Pixel Agents] Removing teammate ${id} (lead ${leadId} closed)`);
-        this.dismissalTracker.dismiss(agent.jsonlFile);
+        this.dismissAgent(agent);
         if (!agent.spawnToolUseId) {
           this.unregisterAgent(agent.sessionId);
         }

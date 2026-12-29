@@ -633,6 +633,7 @@ export type SettingsCategoryId =
   | 'sound'
   | 'agents'
   | 'agent-labels'
+  | 'cloud-agents'
   | 'claude-code'
   | 'cursor'
   | 'grok'

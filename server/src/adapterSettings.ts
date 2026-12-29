@@ -32,6 +32,8 @@ import {
 import { DEFAULT_SOUND_SETTING, parseSoundSetting } from '../../core/src/soundSetting.js';
 import { getHooksEnabled } from './configPersistence.js';
 import { KEY_SHOW_HOST_DIRECTORIES } from './directories.js';
+import { cloudAgentsKeyIsSet } from './providers/cloudAgents/keyStore.js';
+import { cloudAgentsStatus } from './providers/cloudAgents/status.js';
 import { claudeProvider } from './providers/index.js';
 import { resolveUploadDirectory } from './terminal/fileUploads.js';
 
@@ -261,5 +263,7 @@ export function settingsSnapshot(
     discordInvite:
       adapter?.getSetting(KEY_DISCORD_INVITE, DEFAULT_DISCORD_INVITE) ?? DEFAULT_DISCORD_INVITE,
     ...(options.uploadDirectory ? { uploadDirectory: uploadDirectoryOf(adapter) } : {}),
+    cloudAgentsKeySet: cloudAgentsKeyIsSet(),
+    cloudAgentsStatus: cloudAgentsStatus(),
   };
 }

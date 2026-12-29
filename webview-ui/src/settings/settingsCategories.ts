@@ -3,6 +3,7 @@ import type { ComponentType } from 'react';
 import { AboutPage } from './pages/AboutPage.js';
 import { AgentLabelsPage } from './pages/AgentLabelsPage.js';
 import { AgentsPage } from './pages/AgentsPage.js';
+import { CloudAgentsPage } from './pages/CloudAgentsPage.js';
 import { ExternalAssetsPage } from './pages/ExternalAssetsPage.js';
 import { GeneralPage } from './pages/GeneralPage.js';
 import { HelpPage } from './pages/HelpPage.js';
@@ -57,6 +58,7 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   { id: 'general', title: () => 'General', Page: GeneralPage },
   { id: 'sound', title: () => 'Sound', Page: SoundPage },
   { id: 'agents', title: () => 'Agents', Page: AgentsPage },
+  { id: 'cloud-agents', title: () => 'Cloud agents', Page: CloudAgentsPage },
   {
     id: 'agent-labels',
     parent: 'agents',

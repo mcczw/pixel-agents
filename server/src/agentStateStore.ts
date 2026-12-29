@@ -163,10 +163,17 @@ export class AgentStateStore {
       agent.awaitingAnswer = status === 'waiting for input';
       agent.isWaiting = !report.active;
       agent.turnActive = report.active;
+      agent.turnOutcome = report.active ? undefined : report.outcome;
     }
     const message: AgentStatus = report.active
       ? { type: 'agentStatus', id, status: 'active' }
-      : { type: 'agentStatus', id, status: 'waiting', awaitingInput: report.awaitingInput };
+      : {
+          type: 'agentStatus',
+          id,
+          status: 'waiting',
+          awaitingInput: report.awaitingInput,
+          ...(report.outcome ? { outcome: report.outcome } : {}),
+        };
     this.broadcast({ ...message });
     this.emitter.emit('agentStatus', id, status);
   }

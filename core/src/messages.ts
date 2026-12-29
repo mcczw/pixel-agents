@@ -129,6 +129,7 @@ export type ClientMessage =
   | SetPermissionMode
   | SetShowHostDirectories
   | SetUploadDirectory
+  | SetCloudAgentsApiKey
   | ReplayIntro
   | IntroToolsResponse
   | SaveDirectory
@@ -204,9 +205,12 @@ export interface AgentStatus {
   id: number;
   status: AgentActivityStatus;
   awaitingInput?: boolean;
+  outcome?: TurnOutcome;
 }
 
 export type AgentActivityStatus = 'active' | 'waiting';
+
+export type TurnOutcome = 'failed' | 'cancelled';
 
 export interface AgentToolStart {
   type: 'agentToolStart';
@@ -553,6 +557,8 @@ export interface SettingsLoaded {
   showHostDirectories: boolean;
   discordInvite: DiscordInvite;
   uploadDirectory?: string;
+  cloudAgentsKeySet?: boolean;
+  cloudAgentsStatus?: CloudAgentsStatus;
 }
 
 export interface SoundSetting {
@@ -594,6 +600,8 @@ export interface DiscordInvite {
   shown: number;
   joined: boolean;
 }
+
+export type CloudAgentsStatus = 'noKey' | 'connected' | 'offline' | 'badKey' | 'noAccess';
 
 export interface SoundUpdated {
   type: 'soundUpdated';
@@ -1244,6 +1252,11 @@ export interface SetShowHostDirectories {
 export interface SetUploadDirectory {
   type: 'setUploadDirectory';
   path: string;
+}
+
+export interface SetCloudAgentsApiKey {
+  type: 'setCloudAgentsApiKey';
+  key: string;
 }
 
 export interface ReplayIntro {

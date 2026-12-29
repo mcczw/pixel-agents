@@ -23,6 +23,7 @@ core/                          Protocol + interface definitions (zero runtime si
 
 server/                        Lifecycle runtime + Fastify HTTP/WS server
   src/providers/hook/claude/   Reference HookProvider — the only place that knows Claude specifics
+  src/providers/cloudAgents/   Cursor Cloud Agents polling source (key from Settings; GET only)
   src/mcp/                     The Pixel Office MCP
   src/tutorial/                The tutorial
   src/terminal/                Standalone terminals, the PC shells' backend, files sent to a terminal
@@ -68,6 +69,7 @@ scripts/                       generate-messages.ts (AsyncAPI → messages.ts), 
 | Layout editor                            | `docs/design/layout-editor.md`                                                   |
 | Assets, furniture, tiles, sprites        | `docs/design/asset-system.md`                                                    |
 | Standalone terminal                      | `docs/design/standalone-terminal.md`                                             |
+| Cloud agents                             | `docs/design/cloud-agents.md`                                                    |
 
 New detail goes in the doc, not here: add to `CLAUDE.md` only what a newcomer must know before opening the doc.
 
@@ -109,7 +111,7 @@ Adding a new CLI integration is one subdirectory under `server/src/providers/hoo
 
 `core/asyncapi.yaml` is the contract. Pinned to **3.0.0** because `@asyncapi/modelina@5.10.1` declares `supportedVersions: ['3.0.0']` only; bumping to 3.1.0 produces `export type Root = any`. Revisit when Modelina ships 3.1.0 support.
 
-- **72 ServerMessage variants** (server → client) and **60 ClientMessage variants** (client → server). **`docs/design/protocol.md` lists every one by area, with what it carries and who receives it — read it before adding or changing a message**, and update it and these counts in the same change.
+- **72 ServerMessage variants** (server → client) and **61 ClientMessage variants** (client → server). **`docs/design/protocol.md` lists every one by area, with what it carries and who receives it — read it before adding or changing a message**, and update it and these counts in the same change.
 - **A new ClientMessage is privileged by default**: an unprivileged (view-only) connection may send `webviewReady` and nothing else (see "HTTP + WebSocket Server").
 - **Who hears what**: account and machine data (usage, PC shells, external assets, worktrees, the MCP's status, the tutorial) go to privileged sockets only; an answer or a refusal goes to its sender alone; a broadcast is never replayed, so whatever a late office needs is in the connect snapshot.
 
@@ -246,6 +248,7 @@ Per-agent runtime data: provider reference, session key, transcript-fallback fie
   imported-assets/         Imported assets: the office's own copy, one folder per import (named from the asset; `.incoming-*` while one is checked)
   hooks/claude-hook.js     Bundled hook script (CJS, shebang)
   hooks/claude-statusline.js  Status line bridge script (only while Usage Bars is on)
+  cloud-agents-key         Standalone Cloud agents API key (0600). Never in config.json, layout.json or a ServerMessage. VS Code keeps the same key in `pixel-agents.cloudAgentsApiKey`
 ```
 
 `FileStateAdapter({ namespace })` backs both runtimes. Per-namespace settings: `soundEnabled`, `sound` (the chime's volume and moments, `core/src/soundSetting.ts`), `lastSeenVersion`, `agentLabel` (the statuses the resting agent label shows in; the retired `alwaysShowLabels` is migrated on read), `watchAllSessions` (the hooks preference is per-provider and machine-global, at the config top level). Running both surfaces in parallel never clobbers either.

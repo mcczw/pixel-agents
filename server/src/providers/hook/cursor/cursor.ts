@@ -85,7 +85,9 @@ function normalizeHookEvent(
   const eventName = str(raw, 'hook_event_name');
   const sessionId = sessionIdOf(raw);
   if (!eventName || !sessionId) return null;
-  // A cloud or background agent's events say so: they run nowhere on this machine.
+  // A cloud or background agent's events: the Cloud agents source owns them
+  // when a key is set. Without a key they still run off this machine's office
+  // unless a later live test shows otherwise.
   if (raw.is_background_agent === true) return null;
   const event = eventOf(raw, eventName);
   if (!event) return null;

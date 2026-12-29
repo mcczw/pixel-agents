@@ -60,6 +60,7 @@ import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
 import { officeLaunchChoice } from './officeLaunch.js';
 import { getPaletteCount } from './paletteAssigner.js';
 import { handlePcShellMessage, type PcShellRegistry, type PcShellView } from './pcShells.js';
+import { pollCloudAgentsNow, writeCloudAgentsApiKey } from './providers/cloudAgents/keyStore.js';
 import type { ConsentEffects } from './providers/hook/consentExecutor.js';
 import { applyConsentChoice } from './providers/hook/consentExecutor.js';
 import {
@@ -565,6 +566,15 @@ export function handleClientMessage(
       break;
     }
 
+    case 'setCloudAgentsApiKey': {
+      void (async () => {
+        if (typeof msg.key === 'string') await writeCloudAgentsApiKey(msg.key);
+        await pollCloudAgentsNow();
+        send({ ...standaloneSettings(adapter) });
+      })();
+      break;
+    }
+
     case 'saveDirectory':
     case 'removeDirectory':
     case 'requestDirectorySuggestions':
@@ -952,6 +962,7 @@ function refuseReadOnly(
     case 'setPermissionMode':
     case 'setShowHostDirectories':
     case 'setUploadDirectory':
+    case 'setCloudAgentsApiKey':
       send({ ...standaloneSettings(ctx.store.getAdapter()) });
       return;
     case 'saveCardOrder':

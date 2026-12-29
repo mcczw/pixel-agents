@@ -87,6 +87,12 @@
           "type": "boolean",
           "default": false,
           "description": "Automatically spawn a Claude Code agent when VS Code starts, if no agents are currently running."
+        },
+        "pixel-agents.cloudAgentsApiKey": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "description": "Cursor API key for showing your cloud agents in the office. Leave empty to hide them. The key is never written to the office layout or project files. VS Code settings cannot mark a string as a password; enter it here or in Pixel Agents Settings, where the field is masked."
         }
       }
     }

@@ -26,6 +26,8 @@ export const EXTERNAL_SCAN_INTERVAL_MS = 3000;
 export const LINK_OPENER_VERDICT_MS = 1500;
 /** How often local Cursor and Grok Build transcripts are scanned. */
 export const LOCAL_TRANSCRIPT_POLL_INTERVAL_MS = EXTERNAL_SCAN_INTERVAL_MS;
+/** How often the Cloud agents source asks Cursor which agents are working. */
+export const CLOUD_AGENTS_POLL_INTERVAL_MS = 30_000;
 /** A hooks-only + launch waits this long for the CLI's own session id. */
 export const HOOKS_ONLY_LAUNCH_BIND_MS = 60_000;
 /** A local transcript session whose files have gone quiet this long leaves the office.

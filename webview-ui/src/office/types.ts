@@ -177,6 +177,8 @@ export interface Character extends Blinker {
    *  false/undefined when the agent simply finished its turn (checkmark only,
    *  label falls through to idle). */
   waitingAwaitingInput?: boolean;
+  /** How the last finished turn ended when the source said more than Done. */
+  turnOutcome?: 'failed' | 'cancelled';
   /** A permission request is unanswered: set and cleared with the permission bubble, but
    *  not by a click that only hides it. */
   permissionPending?: boolean;

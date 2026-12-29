@@ -49,6 +49,10 @@ export interface OfficeSettings {
    *  carries it (standalone only). A new object on every snapshot, so a
    *  refused path snaps the field back. */
   uploadDirectory: { path: string } | null;
+  /** Whether a Cloud agents API key is stored. The key itself is never held here. */
+  cloudAgentsKeySet: boolean;
+  /** Cloud agents source: no key, connected, offline, bad key, or no access. */
+  cloudAgentsStatus: string;
 }
 
 const DEFAULTS: OfficeSettings = {
@@ -62,6 +66,8 @@ const DEFAULTS: OfficeSettings = {
   showAreas: false,
   showHostDirectories: false,
   uploadDirectory: null,
+  cloudAgentsKeySet: false,
+  cloudAgentsStatus: 'noKey',
 };
 
 let settings: OfficeSettings = DEFAULTS;
@@ -118,6 +124,12 @@ export function handleSettingsMessage(msg: { type?: unknown; [key: string]: unkn
       ...switchesOf(msg),
       ...(typeof msg.uploadDirectory === 'string'
         ? { uploadDirectory: { path: msg.uploadDirectory } }
+        : {}),
+      ...(typeof msg.cloudAgentsKeySet === 'boolean'
+        ? { cloudAgentsKeySet: msg.cloudAgentsKeySet }
+        : {}),
+      ...(typeof msg.cloudAgentsStatus === 'string'
+        ? { cloudAgentsStatus: msg.cloudAgentsStatus }
         : {}),
     });
     return false;

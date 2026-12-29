@@ -82,6 +82,7 @@ export function resendAgentActivity(
         id,
         status: 'waiting',
         ...(agent.awaitingAnswer ? { awaitingInput: true } : {}),
+        ...(agent.turnOutcome ? { outcome: agent.turnOutcome } : {}),
       });
     } else if (agent.turnActive) {
       send({ type: 'agentStatus', id, status: 'active' });
