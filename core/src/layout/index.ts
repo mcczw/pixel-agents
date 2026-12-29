@@ -4,6 +4,7 @@
  * layout. No DOM, no sprites, no module state — pass the catalogue in.
  */
 
+export * from './approvals.js';
 export * from './catalog.js';
 export * from './constants.js';
 export * from './editOps.js';

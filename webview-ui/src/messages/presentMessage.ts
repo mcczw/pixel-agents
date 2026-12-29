@@ -26,7 +26,7 @@ export interface PresentedMessage {
 }
 
 /** An agent as a dialog names it, taken now (so the dialog outlives it), or null. */
-function speakerOf(os: OfficeState, id: number): MessageSpeaker | null {
+export function speakerOf(os: OfficeState, id: number): MessageSpeaker | null {
   const ch = os.characters.get(id);
   const name = os.pieces.nameOf(id);
   return ch && name !== null ? { id, palette: ch.palette, repeat: ch.repeat, name } : null;

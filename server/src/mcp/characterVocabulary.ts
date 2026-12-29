@@ -25,6 +25,7 @@ import {
   TABS,
 } from '../../../core/src/characters/slots.js';
 import type { Underwear } from '../../../core/src/characters/wardrobe.js';
+import { agentProfiles, isUserCharacter } from '../../../core/src/userCharacter.js';
 import { getCharacterProfiles } from '../characterProfilesStore.js';
 import { CHARACTER_ROSTER_HINT_MAX } from '../constants.js';
 import { getPaletteCount } from '../paletteAssigner.js';
@@ -34,7 +35,8 @@ import { getPaletteCount } from '../paletteAssigner.js';
 /** How an agent names a character: its id, its exact name, or its palette index. */
 export type CharacterRef = string | number;
 
-/** A character found (its palette index and profile), or why not. */
+/** A character found (its place in the list — its palette, unless it is the user's own —
+ *  and profile), or why not. */
 export type CharacterLookup =
   { ok: true; index: number; profile: CharacterProfile } | { ok: false; reason: string };
 
@@ -43,21 +45,25 @@ function rosterHint(profiles: readonly CharacterProfile[]): string {
   if (profiles.length > CHARACTER_ROSTER_HINT_MAX) {
     return `list_characters lists the ${profiles.length} characters.`;
   }
-  const each = profiles.map((p, i) => `${i} ${p.name || '(unnamed)'} (${characterIdOf(p, i)})`);
+  const each = profiles.map(
+    (p, i) =>
+      `${isUserCharacter(p) ? "the user's own," : i} ${p.name || '(unnamed)'} (${characterIdOf(p, i)})`,
+  );
   return `the roster is ${each.join(', ')}.`;
 }
 
 /**
  * The character `ref` names in `profiles`: a palette index, else an id, else a name —
  * exactly, else ignoring case. A name several characters share is refused with their
- * ids (an id always names one).
+ * ids (an id always names one). The user's own character has no palette index: only its
+ * id or name finds it.
  */
 export function findCharacter(
   profiles: readonly CharacterProfile[],
   ref: CharacterRef,
 ): CharacterLookup {
   if (typeof ref === 'number') {
-    if (Number.isInteger(ref) && ref >= 0 && ref < profiles.length) {
+    if (Number.isInteger(ref) && ref >= 0 && ref < agentProfiles(profiles).length) {
       return { ok: true, index: ref, profile: profiles[ref] };
     }
     return { ok: false, reason: `There is no character ${ref}: ${rosterHint(profiles)}` };

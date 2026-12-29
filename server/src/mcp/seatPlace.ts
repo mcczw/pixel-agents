@@ -5,6 +5,7 @@
  */
 
 import {
+  findApprovalsDesk,
   type FurnitureCatalog,
   layoutToSeats,
   type OfficeLayout,
@@ -16,14 +17,17 @@ export interface SeatPlace {
   area: string | null;
 }
 
-/** Every seat of the layout, by seat id. */
+/** Every seat of the layout an agent can have, by seat id: not the user's own, at the
+ *  approvals desk. */
 export function seatsOf(
   layout: OfficeLayout | null,
   catalog: FurnitureCatalog | null,
 ): Map<string, SeatPlace> {
   const places = new Map<string, SeatPlace>();
   if (!layout || !catalog) return places;
+  const usersOwn = findApprovalsDesk(catalog, layout)?.user.seatId;
   for (const [id, seat] of layoutToSeats(catalog, layout.furniture)) {
+    if (id === usersOwn) continue;
     const tile = { col: seat.seatCol, row: seat.seatRow };
     places.set(id, { tile, area: areaAt(layout, tile) });
   }

@@ -92,7 +92,7 @@ function isTextEntry(target: EventTarget | null): boolean {
 export function CharactersView({ phone, onClose }: CharactersViewProps) {
   const store = useCast();
   // the view shows and edits the draft (the saved list until the first change)
-  const cast = useMemo(() => ({ ...store, profiles: store.draft ?? store.profiles }), [store]);
+  const cast = useMemo(() => ({ ...store, profiles: store.draft ?? store.roster }), [store]);
   const dpr = useDevicePixelRatio();
   const root = useRef<HTMLDivElement | null>(null);
   const [rootBoxRef, rootBox] = useBoxSize<HTMLDivElement>();

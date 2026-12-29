@@ -36,8 +36,8 @@ test.describe('Standalone / Characters', () => {
     await editCharacter(page, 0);
     const view = page.locator('.chv-panel');
     await expect(view.getByRole('region', { name: 'Roster' })).toBeVisible();
-    // the six default profiles
-    await expect(view.locator('.chv-card:not(.chv-card-add)')).toHaveCount(6);
+    // the six default profiles, and the user's own character
+    await expect(view.locator('.chv-card:not(.chv-card-add)')).toHaveCount(7);
 
     const save = view.getByRole('button', { name: 'Save', exact: true });
     await expect(view.getByRole('button', { name: 'Saved', exact: true })).toBeDisabled();
@@ -51,7 +51,7 @@ test.describe('Standalone / Characters', () => {
     await expect
       .poll(() => readProfiles()?.[0]?.hat, { timeout: SAVE_TIMEOUT_MS })
       .toBe('plain_cap');
-    expect(readProfiles()).toHaveLength(6);
+    expect(readProfiles()).toHaveLength(7);
 
     // undo takes it off again, once saved
     await view.getByRole('button', { name: 'Undo' }).click();

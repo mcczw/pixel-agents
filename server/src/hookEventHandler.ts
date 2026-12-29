@@ -126,6 +126,11 @@ export class HookEventHandler {
     return this.providersById.get(providerId) ?? this.provider;
   }
 
+  /** The provider an agent's session belongs to. */
+  providerOf(agent: Pick<AgentState, 'providerId'>): HookProvider {
+    return agent.providerId === undefined ? this.provider : this.providerFor(agent.providerId);
+  }
+
   /** The provider a session already belongs to — its agent's, or its pending
    *  SessionStart's — or undefined for a session not seen yet. */
   private ownerOf(sessionId: string): string | undefined {
@@ -656,6 +661,11 @@ export class HookEventHandler {
     }
     const toolId = normEvent.toolId === 'current' ? agent.currentHookToolId : normEvent.toolId;
     if (!toolId) return;
+    // An approved call that ran to its end: its approval is over, whatever comes next.
+    if (agent.permissionSent && toolId === agent.permissionToolId) {
+      agent.permissionSent = false;
+      this.agents.broadcast({ type: 'agentToolPermissionClear', id: agentId });
+    }
     // Suppress tool display when lead has inline teammates (see handlePreToolUse)
     if (!hasInlineTeammates(agentId, this.agents)) {
       this.agents.broadcast({ type: 'agentToolDone', id: agentId, toolId });
@@ -834,6 +844,7 @@ export class HookEventHandler {
     // which names no tool) is not a second request.
     if (agent.awaitingAnswer) return;
     agent.permissionSent = true;
+    agent.permissionToolId = agent.currentHookToolId;
     this.agents.broadcast({
       type: 'agentToolPermission',
       id: agentId,

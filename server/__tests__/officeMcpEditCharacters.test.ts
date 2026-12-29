@@ -17,6 +17,7 @@ import { SWATCHES } from '../../core/src/characters/art/artColors.js';
 import { newProfile, randomize } from '../../core/src/characters/profiles.js';
 import { colorArt, EYE_SHAPES } from '../../core/src/characters/slots.js';
 import { DEFAULT_CHARACTER_PROFILES } from '../../core/src/defaultCharacterProfiles.js';
+import { withUserCharacter } from '../../core/src/userCharacter.js';
 import { characterRenderer, renderCharacterSheet } from '../src/characterArt.js';
 import { CHARACTER_PREVIEW_SCALE } from '../src/constants.js';
 import { applyCharacterOps } from '../src/mcp/characterEditOps.js';
@@ -104,7 +105,7 @@ describe('edit_characters (composed server, default roster, two Directories)', (
 
     // On disk: the roster, and the Directory's defaults.
     const saved = onDisk()!;
-    expect(saved).toHaveLength(7);
+    expect(saved).toHaveLength(8); // the seven agents can wear, and the user's own last
     const naruto = saved[6];
     expect(naruto).toMatchObject({
       id,
@@ -264,7 +265,15 @@ describe('edit_characters (composed server, default roster, two Directories)', (
     expect(reply.value!.created[0].palette).toBe(5);
 
     const saved = onDisk()!;
-    expect(saved.map((p) => p.name)).toEqual(['Byte', 'Pip', 'Echo', 'Dot', 'Volt', 'Naruto']);
+    expect(saved.map((p) => p.name)).toEqual([
+      'Byte',
+      'Pip',
+      'Echo',
+      'Dot',
+      'Volt',
+      'Naruto',
+      'You',
+    ]);
     // Varys was only renumbered (Pip 2 → 1); Other is the batch's: Naruto, Pip.
     expect(defaultsOf('Client / varys')).toEqual([1, 0]);
     expect(defaultsOf('Other')).toEqual([5, 1]);
@@ -349,7 +358,23 @@ describe('edit_characters (composed server, default roster, two Directories)', (
 
   // ── Undo ────────────────────────────────────────────────────
 
-  const DEFAULT_NAMES = ['Byte', 'Nova', 'Pip', 'Echo', 'Dot', 'Volt'];
+  it("the user's own character can be restyled, but not deleted, listed or numbered", async () => {
+    const { client } = await h.launchAgent();
+    const restyled = await edit(client, [
+      { op: 'update_character', character: 'You', name: 'Boss' },
+    ]);
+    expect(restyled.isError, restyled.text).toBe(false);
+    expect(onDisk()!.at(-1)).toMatchObject({ id: 'user', name: 'Boss', hat: 'crown' });
+    for (const op of [
+      { op: 'delete_character', character: 'Boss' },
+      { op: 'add_to_directory', character: 'user', directory: 'Other' },
+      { op: 'update_character', character: 6, name: 'Seven' },
+    ]) {
+      expect((await edit(client, [op])).isError).toBe(true);
+    }
+  });
+
+  const DEFAULT_NAMES = ['Byte', 'Nova', 'Pip', 'Echo', 'Dot', 'Volt', 'You'];
   const undo = (client: Parameters<typeof h.callTool>[0]) =>
     h.callTool(client, 'undo_character_edit');
   const lastStatus = (from = 0) =>
@@ -457,7 +482,9 @@ describe('edit_characters (composed server, default roster, two Directories)', (
     expect(disk.map((p) => p.name)).toEqual(DEFAULT_NAMES);
     // The roster is the defaults again (the file was absent before the edit).
     expect(diskBefore).toBeNull();
-    expect(disk).toEqual(JSON.parse(JSON.stringify(DEFAULT_CHARACTER_PROFILES)));
+    expect(disk).toEqual(
+      JSON.parse(JSON.stringify(withUserCharacter([...DEFAULT_CHARACTER_PROFILES]))),
+    );
     expect(config().directories).toEqual(configBefore);
     // Volt's wearer followed Volt back to palette 5.
     expect(h.store.get(id)!.palette).toBe(5);

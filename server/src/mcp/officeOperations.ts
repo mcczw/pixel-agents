@@ -171,14 +171,14 @@ export interface VisitOps {
 export interface CharacterOps {
   /** What characters are made of: parts per slot, colours per colour key, eyes, bodies, rules. */
   listWardrobe(): Record<string, unknown>;
-  /** Every roster character, in palette order, and how many external character sprites
+  /** Every roster character, in palette order (then the user's own), and how many external character sprites
    *  (char_N.png) hold the palettes after them. */
   listCharacters(): { characters: OfficeCharacter[]; externalSprites: number };
   /** The roster character `ref` (id, exact name or palette index) as it is now, or the bare
    *  palette when it names none (an external sprite's palette, past the roster). */
   characterAt(
     ref: CharacterRef,
-  ): { id: string; name: string; palette: number } | { palette: CharacterRef };
+  ): { id: string; name: string; palette: number | null } | { palette: CharacterRef };
   /** Pictures of the named characters (each once, in the order named), at most
    *  CHARACTER_PREVIEW_LIMIT of them; `asked` counts the distinct characters named.
    *  Refused, with no picture, when any of them names no character or several. */

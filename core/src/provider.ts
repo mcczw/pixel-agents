@@ -267,6 +267,11 @@ export interface WorktreeConvention {
   symlinkDirectories?(repoPath: string): string[];
 }
 
+/** Where a session that runs in no terminal of the office can be shown: by a link of its
+ *  app's own, or as a chat of an editor window (only that window can show it). */
+export type SessionPlace =
+  { kind: 'link'; url: string } | { kind: 'editorChat'; sessionId: string };
+
 export interface HookProvider {
   readonly kind: 'hook';
   readonly id: string;
@@ -302,6 +307,11 @@ export interface HookProvider {
    *  hooks also fire for a desktop app (Cursor: `Cursor CLI` for cursor-agent,
    *  `displayName` for the app's chats). Undefined = `displayName` for all. */
   readonly terminalDisplayName?: string;
+
+  /** Where `sessionId` can be shown when a click asks for it and no terminal of the office
+   *  runs it. Only ever a place that shows it: never one that sends, answers or approves
+   *  anything. Null (or no such method) = nowhere the office can reach. */
+  sessionPlace?(sessionId: string): SessionPlace | null;
 
   /** Install hook scripts that POST to our server. */
   installHooks(serverUrl: string, authToken: string): Promise<void>;
@@ -541,6 +551,8 @@ export interface PollingProvider {
   poll(): Promise<PolledSessionEvent[]>;
   formatToolStatus(toolName: string, input?: unknown): string;
   readonly readingTools: ReadonlySet<string>;
+  /** As HookProvider.sessionPlace. */
+  sessionPlace?(sessionId: string): SessionPlace | null;
 }
 
 // TODO(provider type taxonomy): FileProvider (polling-only CLIs) and StreamProvider

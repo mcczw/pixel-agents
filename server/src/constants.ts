@@ -22,6 +22,8 @@ export const CLEAR_IDLE_THRESHOLD_MS = 2000;
 
 // ── External Session Detection ──────────────────────────────
 export const EXTERNAL_SCAN_INTERVAL_MS = 3000;
+/** How long a link's opener may run before it is taken to have found the app. */
+export const LINK_OPENER_VERDICT_MS = 1500;
 /** How often local Cursor and Grok Build transcripts are scanned. */
 export const LOCAL_TRANSCRIPT_POLL_INTERVAL_MS = EXTERNAL_SCAN_INTERVAL_MS;
 /** A hooks-only + launch waits this long for the CLI's own session id. */
@@ -29,6 +31,10 @@ export const HOOKS_ONLY_LAUNCH_BIND_MS = 60_000;
 /** A local transcript session whose files have gone quiet this long leaves the office.
  *  Kept short so a finished chat disappears after its last real activity, not half an hour later. */
 export const LOCAL_TRANSCRIPT_IDLE_END_MS = 15_000;
+/** How much of the Agents Window's daemon log is read at a time. */
+export const DAEMON_LOG_CHUNK_BYTES = 1024 * 1024;
+/** A Delete call still open after this long is waiting for its approval (nothing says so). */
+export const DAEMON_DELETE_WAIT_MS = 3000;
 /** Only adopt JSONL files modified within this window */
 export const EXTERNAL_ACTIVE_THRESHOLD_MS = 120_000; // 2 minutes
 /** A chat with no real activity in this long gets no character. Opening a chat is not activity. */

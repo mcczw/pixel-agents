@@ -27,6 +27,7 @@ import {
 } from '../../../core/src/characterProfiles.js';
 import type { CharacterRenderer } from '../../../core/src/characters/renderer.js';
 import { newLocalId } from '../../../core/src/localId.js';
+import { agentProfiles, isUserCharacter } from '../../../core/src/userCharacter.js';
 import { MAX_WARDROBE_ITEMS, type WardrobeItem } from '../../../core/src/wardrobeItems.js';
 import { CAST_HISTORY } from '../constants.js';
 import { History } from './history.js';
@@ -42,9 +43,11 @@ interface Snapshot extends Cast {
 }
 
 export interface CastState {
-  /** The saved list: what the office wears. */
+  /** The saved characters agents can wear, by palette. */
   profiles: readonly CharacterProfile[];
-  /** The Characters view's working copy, while one is open. */
+  /** The whole saved list: `profiles`, then the user's own character (userCharacter.ts). */
+  roster: readonly CharacterProfile[];
+  /** The Characters view's working copy of the roster, while one is open. */
   draft: readonly CharacterProfile[] | null;
   /** The saved custom wardrobe items. */
   items: readonly WardrobeItem[];
@@ -78,7 +81,10 @@ const sameList = (a: readonly unknown[], b: readonly unknown[]) =>
 
 /** What `set` may change: the casts, and the state's other fields (the derived ones aside). */
 type Patch = Partial<
-  Omit<CastState, 'profiles' | 'items' | 'draft' | 'draftItems' | 'dirty' | 'canUndo' | 'canRedo'>
+  Omit<
+    CastState,
+    'profiles' | 'roster' | 'items' | 'draft' | 'draftItems' | 'dirty' | 'canUndo' | 'canRedo'
+  >
 > & {
   saved?: Cast;
   draft?: Cast | null;
@@ -93,6 +99,7 @@ export class CastStore {
   private base: Cast | null = null;
   private state: CastState = {
     profiles: [],
+    roster: [],
     draft: null,
     items: [],
     draftItems: null,
@@ -120,10 +127,11 @@ export class CastStore {
 
   getState = () => this.state;
 
-  /** The casts projected onto the state's fields (`profiles`/`items`, `draft`/`draftItems`). */
-  private project(): Pick<CastState, 'profiles' | 'items' | 'draft' | 'draftItems'> {
+  /** The casts projected onto the state's fields (`profiles`/`roster`/`items`, `draft`/`draftItems`). */
+  private project(): Pick<CastState, 'profiles' | 'roster' | 'items' | 'draft' | 'draftItems'> {
     return {
-      profiles: this.saved.profiles,
+      profiles: agentProfiles(this.saved.profiles),
+      roster: this.saved.profiles,
       items: this.saved.items,
       draft: this.draft?.profiles ?? null,
       draftItems: this.draft?.items ?? null,
@@ -294,15 +302,17 @@ export class CastStore {
   }
 
   /**
-   * Insert profiles (at the end by default) and select the last one added. Each gets a new
+   * Insert profiles (at the end of the agents' characters by default, and never past it: the
+   * user's own stays last) and select the last one added. Each gets a new
    * id (a duplicate or a loaded config carries someone else's). The cast holds at most
    * MAX_CHARACTER_PROFILES: returns how many fit (the rest are dropped).
    */
   add(added: CharacterProfile[], at?: number): number {
     const cast = this.openDraft();
-    at ??= cast.profiles.length;
+    const agents = agentProfiles(cast.profiles).length;
+    at = Math.min(at ?? agents, agents);
     const fits = added
-      .slice(0, Math.max(0, MAX_CHARACTER_PROFILES - cast.profiles.length))
+      .slice(0, Math.max(0, MAX_CHARACTER_PROFILES - agents))
       .map((p) => ({ ...p, id: newCharacterId() }));
     if (!fits.length) return 0;
     const profiles = [...cast.profiles];
@@ -311,9 +321,16 @@ export class CastStore {
     return fits.length;
   }
 
+  /** Whether character `index` of the list being edited may go: agents keep at least one to
+   *  wear, and the user's own always stays. */
+  canRemove(index: number): boolean {
+    const list = this.state.draft ?? this.state.roster;
+    return !!list[index] && !isUserCharacter(list[index]) && agentProfiles(list).length > 1;
+  }
+
   remove(index: number): void {
     const cast = this.openDraft();
-    if (cast.profiles.length < 2) return;
+    if (!this.canRemove(index)) return;
     const profiles = cast.profiles.filter((_, i) => i !== index);
     this.commit({
       profiles,

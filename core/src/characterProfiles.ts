@@ -1,7 +1,8 @@
 /**
  * Character profiles: the cast agents are drawn from. A profile names one wardrobe part
  * per slot plus its colours and pixel edits; the webview composes it into a 128x96
- * character sheet. Profile index N is palette N in the office. Each profile also has a
+ * character sheet. Profile index N is palette N in the office (the user's own character,
+ * kept last, has none: userCharacter.ts). Each profile also has a
  * permanent id, so a save that inserts or deletes characters can renumber whatever named
  * them by index (characterRemap).
  *
@@ -85,6 +86,9 @@ export const MAX_CHARACTER_PROFILES = 500;
  *  Suit (the first in the cast if no character has that id). An id, not a name, so renaming
  *  the character doesn't change who greets; it can't be deleted. */
 export const GREETER_CHARACTER_ID = 'char-0';
+/** The user's own character, by its permanent profile id (userCharacter.ts): never an
+ *  agent's, never deleted, and outside the palettes and the roster's limit. */
+export const USER_CHARACTER_ID = 'user';
 
 /**
  * A pixel set's id: a piece (a sheet layer, e.g. 'hair') and the part id it draws. Keys a
@@ -176,10 +180,11 @@ export const characterIdOf = (profile: { id?: string }, index: number): string =
  * every read, so such a file reads alike until it is saved again.
  */
 export function parseCharacterProfiles(value: unknown): CharacterProfile[] | null {
-  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_CHARACTER_PROFILES) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_CHARACTER_PROFILES + 1) {
     return null;
   }
   if (!value.every(isCharacterProfile)) return null;
+  if (value.filter((p) => p.id !== USER_CHARACTER_ID).length > MAX_CHARACTER_PROFILES) return null;
   const taken = new Set<string>();
   return value.map((p, i) => {
     const next = migrateCharacterProfile(p);
@@ -194,14 +199,18 @@ export function parseCharacterProfiles(value: unknown): CharacterProfile[] | nul
  * Where each character of `before` sits in `after`, matched by id, as a function from an
  * old palette index to the new one: undefined for a character `after` doesn't have.
  * Palettes past the profiles (external char_N.png sprites) keep their place after them.
+ * The user's own character has no palette, so it counts on neither side.
  * Null when every index stays what it was. A list that shares no character with `before`
  * still maps (every old character deleted); a caller that adopts such a list instead of
  * following it decides that itself.
  */
 export function characterRemap(
-  before: readonly CharacterProfile[],
-  after: readonly CharacterProfile[],
+  beforeAll: readonly CharacterProfile[],
+  afterAll: readonly CharacterProfile[],
 ): ((palette: number) => number | undefined) | null {
+  const [before, after] = [beforeAll, afterAll].map((list) =>
+    list.filter((p) => p.id !== USER_CHARACTER_ID),
+  );
   const at = new Map(after.map((p, i) => [p.id, i]));
   const moved = before.map((p) => at.get(p.id));
   if (before.length === after.length && moved.every((to, i) => to === i)) return null;

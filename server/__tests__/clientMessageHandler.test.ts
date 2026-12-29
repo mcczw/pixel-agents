@@ -4,6 +4,7 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CHARACTER_PROFILES } from '../../core/src/defaultCharacterProfiles.js';
+import { DEFAULT_USER_CHARACTER, withUserCharacter } from '../../core/src/userCharacter.js';
 import { AgentRuntime } from '../src/agentRuntime.js';
 import { AgentStateStore } from '../src/agentStateStore.js';
 import {
@@ -644,10 +645,10 @@ describe('clientMessageHandler: character profiles', () => {
     removeTempDir(tempHome);
   });
 
-  it('webviewReady sends the six default profiles when none are saved', () => {
+  it("webviewReady sends the six default profiles and the user's own when none are saved", () => {
     handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx());
     const loaded = sent.find((m) => m.type === 'characterProfilesLoaded');
-    expect(loaded?.profiles).toEqual(DEFAULT_CHARACTER_PROFILES);
+    expect(loaded?.profiles).toEqual(withUserCharacter([...DEFAULT_CHARACTER_PROFILES]));
     // profiles come before any character sprites
     const order = sent.map((m) => m.type);
     expect(order.indexOf('characterProfilesLoaded')).toBeLessThan(order.indexOf('layoutLoaded'));
@@ -665,10 +666,12 @@ describe('clientMessageHandler: character profiles', () => {
       ctx(),
     );
 
-    expect(JSON.parse(fs.readFileSync(profilesFile(), 'utf-8'))).toEqual(profiles);
+    expect(JSON.parse(fs.readFileSync(profilesFile(), 'utf-8'))).toEqual(
+      withUserCharacter(profiles),
+    );
     expect(broadcasts).toContainEqual({
       type: 'characterProfilesLoaded',
-      profiles,
+      profiles: withUserCharacter(profiles),
       items: [],
       saveId: 's1',
     });
@@ -681,7 +684,7 @@ describe('clientMessageHandler: character profiles', () => {
     handleClientMessage({ type: 'webviewReady' }, (m) => sent.push(m), ctx());
     expect(sent.find((m) => m.type === 'characterProfilesLoaded')).toEqual({
       type: 'characterProfilesLoaded',
-      profiles,
+      profiles: withUserCharacter(profiles),
       items: [],
     });
   });
@@ -709,6 +712,7 @@ describe('clientMessageHandler: character profiles', () => {
         futureField: { kept: [1, 2] },
         v: 35,
       },
+      DEFAULT_USER_CHARACTER,
     ];
     /* eslint-enable pixel-agents/no-inline-colors */
     const sentJson = JSON.stringify(profiles);
@@ -738,7 +742,7 @@ describe('clientMessageHandler: character profiles', () => {
         v: 30,
       },
     ];
-    const migrated = [
+    const migrated = withUserCharacter([
       {
         id: 'char-0',
         body: 'bust',
@@ -752,7 +756,7 @@ describe('clientMessageHandler: character profiles', () => {
         },
         v: 35,
       },
-    ];
+    ]);
     handleClientMessage(
       { type: 'saveCharacterProfiles', profiles, saveId: 'v30' },
       (m) => sent.push(m),
@@ -769,7 +773,7 @@ describe('clientMessageHandler: character profiles', () => {
   });
 
   it('answers a refused save to the sender alone, with the saved list and its saveId', () => {
-    const saved = [{ id: 'kept', name: 'Kept', body: 'flat', v: 35 }];
+    const saved = withUserCharacter([{ id: 'kept', name: 'Kept', body: 'flat', v: 35 }]);
     handleClientMessage(
       { type: 'saveCharacterProfiles', profiles: saved, saveId: 'ok' },
       (m) => sent.push(m),
@@ -814,7 +818,7 @@ describe('clientMessageHandler: character profiles', () => {
     expect(broadcasts.filter((m) => m.type === 'characterProfilesLoaded')).toEqual([]);
     expect(sent.find((m) => m.type === 'characterProfilesLoaded')).toEqual({
       type: 'characterProfilesLoaded',
-      profiles: DEFAULT_CHARACTER_PROFILES,
+      profiles: withUserCharacter([...DEFAULT_CHARACTER_PROFILES]),
       items: [],
       saveId: 'w',
     });
@@ -832,7 +836,7 @@ describe('clientMessageHandler: character profiles', () => {
     // refused like any other save: the sender is told the list still in effect
     expect(sent).toContainEqual({
       type: 'characterProfilesLoaded',
-      profiles: DEFAULT_CHARACTER_PROFILES,
+      profiles: withUserCharacter([...DEFAULT_CHARACTER_PROFILES]),
       items: [],
       saveId: 'x',
     });

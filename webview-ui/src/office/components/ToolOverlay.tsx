@@ -6,6 +6,8 @@ import {
   BUBBLE_SITTING_OFFSET_PX,
   BUBBLE_VERTICAL_OFFSET_PX,
   CHARACTER_SITTING_OFFSET_PX,
+  LINE_LABEL_OFFSET_X,
+  LINE_LABEL_OFFSET_Y,
   OVERLAY_BUBBLE_Z_INDEX,
   OVERLAY_LABEL_SELECTED_Z_INDEX,
   OVERLAY_LABEL_Z_INDEX,
@@ -26,7 +28,7 @@ import { overlayProjection } from '../projection.js';
 import { getCachedSprite } from '../sprites/spriteCache.js';
 import { speechBubbleSprite } from '../sprites/spriteData.js';
 import type { ToolActivity } from '../types.js';
-import { CharacterState } from '../types.js';
+import { CharacterState, Direction } from '../types.js';
 import { AgentLabel } from './AgentLabel.js';
 import { CachedSpriteCanvas } from './CachedSpriteCanvas.js';
 
@@ -169,6 +171,9 @@ export function ToolOverlay({
         const screenX = project.toScreenX(ch.x);
         const screenY = project.toScreenY(ch.y + sittingOffset - TOOL_OVERLAY_VERTICAL_OFFSET);
         const labelBottom = Math.min(screenY, bubbleTop ?? screenY) - TOOL_OVERLAY_GAP_PX;
+        const beside =
+          (ch.dir === Direction.UP || ch.dir === Direction.DOWN) &&
+          officeState.visits.standsInLine(ch);
 
         return (
           <Fragment key={id}>
@@ -176,10 +181,12 @@ export function ToolOverlay({
             {/* A label that gives way still leaves its (empty) marker, so the
                 office's label count holds while it steps aside. */}
             <div
-              className="absolute -translate-x-1/2 -translate-y-full"
+              className={
+                beside ? 'absolute -translate-y-1/2' : 'absolute -translate-x-1/2 -translate-y-full'
+              }
               style={{
-                left: screenX,
-                top: labelBottom,
+                left: beside ? project.toScreenX(ch.x + LINE_LABEL_OFFSET_X) : screenX,
+                top: beside ? project.toScreenY(ch.y - LINE_LABEL_OFFSET_Y) : labelBottom,
                 pointerEvents: isSelected ? 'auto' : 'none',
                 zIndex: isSelected ? OVERLAY_LABEL_SELECTED_Z_INDEX : OVERLAY_LABEL_Z_INDEX,
               }}

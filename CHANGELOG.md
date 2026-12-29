@@ -4,6 +4,11 @@
 
 ### Features
 
+- **An approvals desk** — Agents that need your approval or an answer walk over to a new Approvals room and line up in front of your own character, first come first in line. Answer one and it goes back to its desk while the rest move up. The room is in the default office. An office you already have is left as it is: to add the room, paint an Area named `Approvals` in **Layout**, put a desk in it with a chair behind, and leave floor in front for the line.
+- **You, in the office** — Your character sits at the approvals desk, wearing the new crown. Rename and restyle it in **Characters**, like any other; the crown is in the wardrobe for everyone.
+- **The Lounge is for finished agents** — When a turn ends, the agent goes to sit in the Area named `Lounge`, and walks back to its own desk when the next one starts. Offices without a Lounge keep the old wandering.
+- **Click an agent to open its session** — A click brings up the agent's terminal, or its chat in the Agents Window. When the session can't be opened from the office, a note says which one it is and why. A click never approves or answers anything.
+- **Agents Window chats join the line** — A chat in the Agents Window that waits for you to approve a command, an edit or a delete, or to answer a question, walks to the approvals desk too, and goes back to work once you answer. The office reads this from the Agents Window's own log and only shows it.
 - **Industrial floor patterns** — The layout editor's floor picker adds polished concrete, dark sealed concrete, and a fine metal tile grid after the existing patterns, so saved layouts keep the floors they already use.
 - **Grok Build Agents Window** — Chats in the Agents Window are shown as characters from their session files under `~/.grok/agent-host-daemon/`, grouped by project. Cursor hooks, `cursor-agent`, the `grok` CLI and Claude Code keep working. **+** launches the tool chosen in the Intro: Cursor opens that Directory in the Agents Window.
 

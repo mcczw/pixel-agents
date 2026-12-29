@@ -1,14 +1,12 @@
-import {
-  type CharacterProfile,
-  characterRemap,
-  parseCharacterProfiles,
-} from '../../core/src/characterProfiles.js';
+import { type CharacterProfile, characterRemap } from '../../core/src/characterProfiles.js';
 import type { AgentLook, CharacterProfilesLoaded } from '../../core/src/messages.js';
+import { agentProfiles, parseRoster, userCharacterOf } from '../../core/src/userCharacter.js';
 import { parseWardrobeItems, type WardrobeItem } from '../../core/src/wardrobeItems.js';
 import type { AgentStateStore } from './agentStateStore.js';
 import {
   characterProfilesFile,
   getCharacterProfiles,
+  getRoster,
   getWardrobeItems,
   wardrobeItemsFile,
 } from './characterProfilesStore.js';
@@ -40,9 +38,9 @@ function saveCharacterProfiles(
   value: unknown,
   itemsValue: unknown,
 ): { profiles: CharacterProfile[]; items: WardrobeItem[]; remap: PaletteRemap | null } | null {
-  const profiles = parseCharacterProfiles(value);
+  const profiles = parseRoster(value, userCharacterOf(getRoster()));
   if (!profiles) return null;
-  const remap = characterRemap(getCharacterProfiles(), profiles);
+  const remap = characterRemap(getRoster(), profiles);
   const items = itemsValue === undefined ? getWardrobeItems() : parseWardrobeItems(itemsValue);
   if (!items) return null;
   try {
@@ -69,7 +67,7 @@ function saveCharacterProfiles(
  */
 export function characterProfilesLoadedMessage(
   saveId?: string,
-  profiles: CharacterProfile[] = getCharacterProfiles(),
+  profiles: CharacterProfile[] = getRoster(),
   items: WardrobeItem[] = getWardrobeItems(),
   agentLooks: AgentLook[] = [],
 ) {
@@ -168,16 +166,19 @@ export function watchCharacterProfiles(
 ): JsonFileWatcher {
   const filePath = characterProfilesFile.path();
   const profilesWatcher = watchJsonFile(filePath, 'character profiles', (value) => {
-    const profiles = parseCharacterProfiles(value);
+    const profiles = parseRoster(value, userCharacterOf(getRoster()));
     if (!profiles) {
       console.warn('[Pixel Agents] Ignoring malformed characters.json change');
       return;
     }
-    const before = getCharacterProfiles();
+    const before = getRoster();
     // no character in common: a different cast was adopted (the defaults standing in for
     // an unreadable file, say), not an edit of this one, so there is nothing to follow
-    const ids = new Set(profiles.map((p) => p.id));
-    const remap = before.some((p) => ids.has(p.id)) ? characterRemap(before, profiles) : null;
+    // (the user's own character is in every list, so it tells nothing)
+    const ids = new Set(agentProfiles(profiles).map((p) => p.id));
+    const remap = agentProfiles(before).some((p) => ids.has(p.id))
+      ? characterRemap(before, profiles)
+      : null;
     characterProfilesFile.set(profiles, filePath);
     const looks = remap ? remapAgentLooks(store, remap) : [];
     broadcast(characterProfilesLoadedMessage(undefined, profiles, undefined, looks));

@@ -27,7 +27,7 @@ import { removeTempDir } from '../../helpers/removeTempDir';
 /** A front PC of the bundled default layout, in its "Studio" Area. */
 const PC_UID = 'f-1773356781294-b69z';
 /** The PC's lower footprint tile (the upper one is a background row). */
-const PC_TILE = { col: 7, row: 13 };
+const PC_TILE = { col: 16, row: 13 };
 const AREA = 'Studio';
 
 // The two Directories must exist before the host starts (it reads config.json

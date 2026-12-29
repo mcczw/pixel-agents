@@ -715,7 +715,7 @@ export function OfficeCanvas({
         if (ch.seatId === seatId) {
           officeState.sendToSeat(id);
         } else if (!seat.assigned) {
-          officeState.reassignSeat(id, seatId);
+          officeState.reassignSeat(id, seatId, true);
           transport.send({ type: 'saveAgentSeats', seats: officeState.getPersistableSeats() });
         } else {
           return false;
@@ -757,6 +757,7 @@ export function OfficeCanvas({
       }
 
       const hitId = officeState.getCharacterAt(pos.worldX, pos.worldY);
+      if (hitId === null && officeState.userAt(pos.worldX, pos.worldY)) return;
       if (hitId !== null) {
         // Dismiss any active bubble on click
         officeState.dismissBubble(hitId);

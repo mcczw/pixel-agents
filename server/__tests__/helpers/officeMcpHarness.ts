@@ -896,12 +896,12 @@ export const RED = ['#', 'ef4444'].join('');
 const WALL_TILE = 0;
 const VOID_TILE = 255;
 
-/** The bundled default office (21x22: rooms on rows 11-20, void above and in the last
+/** A small office of the tests' own (21x22: rooms on rows 11-20, void above and in the last
  *  column) with two Areas: "Blue room" (cols 1-9, the left room) and "API" (cols 11-18,
  *  the right one); the doorway column between them stays unassigned. */
 export function seededLayout(): Json {
   const layout = JSON.parse(
-    fs.readFileSync(path.join(BUNDLED, 'assets', 'default-layout-1.json'), 'utf8'),
+    fs.readFileSync(path.join(__dirname, '../fixtures/two-room-office.json'), 'utf8'),
   ) as Json;
   const { cols, rows, tiles } = layout as { cols: number; rows: number; tiles: number[] };
   const areaTiles: Array<string | null> = new Array(cols * rows).fill(null);

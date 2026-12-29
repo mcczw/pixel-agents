@@ -58,6 +58,7 @@ import {
 import { collectDirectorySuggestions } from '../../server/src/directorySuggestions.js';
 import { ExternalAssets, type OfficeAssets } from '../../server/src/externalAssets.js';
 import { setDirectoryNameResolver, setTerminalAdapter } from '../../server/src/fileWatcher.js';
+import { focusSession } from '../../server/src/focusSession.js';
 import type { JsonFileWatcher } from '../../server/src/jsonFileWatcher.js';
 import {
   readLayoutFromFile,
@@ -108,6 +109,7 @@ import {
   CONFIG_KEY_AUTO_SPAWN_AGENT,
   LAYOUT_REVISION_KEY,
 } from './constants.js';
+import { showEditorChat } from './editorChat.js';
 import { launchHooksOnlyTool } from './hooksOnlyLaunch.js';
 import { workspaceDirectories } from './hostDirectories.js';
 import { TerminalProcesses } from './terminalProcesses.js';
@@ -782,18 +784,17 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
           if (recent) this.sendOrBuffer(recent);
         }
       } else if (message.type === 'focusAgent') {
-        const agent = this.store.get(message.id);
-        if (agent) {
-          if (agent.terminalRef) {
-            agent.terminalRef.show();
-          } else if (agent.leadAgentId !== undefined) {
-            // Teammate (tmux): focus the lead's terminal instead
-            const lead = this.store.get(agent.leadAgentId);
-            if (lead?.terminalRef) {
-              lead.terminalRef.show();
-            }
-          }
-        }
+        const notOpened = await focusSession(this.store, message.id, {
+          providerOf: (agent) => this.runtime.providerOf(agent),
+          showTerminal: (agent) => {
+            agent.terminalRef?.show();
+            return agent.terminalRef !== undefined;
+          },
+          openLink: async (url) => vscode.env.openExternal(vscode.Uri.parse(url)),
+          showEditorChat: (sessionId) => showEditorChat(vscode.commands, sessionId),
+          onHost: vscode.env.remoteName === undefined,
+        });
+        if (notOpened) this.sendOrBuffer({ ...notOpened });
       } else if (message.type === 'closeAgent') {
         // A Worktree agent with uncommitted files is asked about first.
         this.worktrees.closeAgent(message, (id) => this.endAgent(id));

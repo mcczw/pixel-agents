@@ -193,11 +193,11 @@ export async function expectCharacterGhosted(
       async () =>
         await frame.evaluate(() => {
           interface GhostHooks {
-            getCharacters?: () => Array<{ id: number; isHeadless?: boolean }>;
+            getCharacters?: () => Array<{ id: number; isHeadless?: boolean; isUser?: boolean }>;
             getGhostHeadlessAgents?: () => boolean;
           }
           const hooks = (window as { __pixelAgentsTestHooks?: GhostHooks }).__pixelAgentsTestHooks;
-          const characters = hooks?.getCharacters?.() ?? [];
+          const characters = (hooks?.getCharacters?.() ?? []).filter((ch) => !ch.isUser);
           if (characters.length !== 1) return `expected 1 character, got ${characters.length}`;
           const setting = hooks?.getGhostHeadlessAgents?.() ?? false;
           return characters[0]!.isHeadless === true && setting;

@@ -1,5 +1,6 @@
 import { SEATED_FRAME, SHEET_FRAMES } from '../../../../core/src/assets/seatedFrame.js';
 import { DEFAULT_CHARACTER_PROFILES } from '../../../../core/src/defaultCharacterProfiles.js';
+import { USER_PALETTE } from '../../constants.js';
 import type { SpeechBubbleKind } from '../agentLabelView.js';
 import type { Direction, SpriteData } from '../types.js';
 import { Direction as Dir } from '../types.js';
@@ -56,15 +57,25 @@ type VariantSource = (
 ) => LoadedCharacterData | null;
 let variants: VariantSource | null = null;
 
+/** The user's own character: its sheet, and it with the eyes shut (null: it can't blink). */
+export interface UserTemplate {
+  open: LoadedCharacterData;
+  shut: LoadedCharacterData | null;
+}
+let userTemplate: UserTemplate | null = null;
+
 /**
  * Set the character sprites (the cast's sheets, then external char_N.png) and
- * where their repeats come from, together: both describe the same cast.
+ * where their repeats come from, together: both describe the same cast. `user` is drawn
+ * under USER_PALETTE and counts as no palette.
  */
 export function setCharacterTemplates(
   data: LoadedCharacterData[],
   variantSource: VariantSource | null = null,
+  user: UserTemplate | null = null,
 ): void {
   loadedCharacters = data;
+  userTemplate = user;
   variants = variantSource;
   // Clear cache so sprites are rebuilt from loaded data
   spriteCache.clear();
@@ -138,17 +149,23 @@ export function getCharacterSprites(
 
   let sprites: CharacterSprites;
 
-  if (loadedCharacters) {
+  const isUser = paletteIndex === USER_PALETTE;
+  if (loadedCharacters && (!isUser || userTemplate)) {
     // Use pre-colored character sprites directly (no palette swapping)
-    const palette = paletteIndex % loadedCharacters.length;
-    const variant = repeat || blink ? variants?.(palette, repeat, blink) : null;
+    const palette = isUser ? 0 : paletteIndex % loadedCharacters.length;
+    const variant = isUser
+      ? (blink && userTemplate?.shut) || null
+      : repeat || blink
+        ? variants?.(palette, repeat, blink)
+        : null;
     if (!variant && blink) {
       // No blink for this one: its open-eyed sprites, shared under this key too.
       sprites = getCharacterSprites(paletteIndex, repeat);
       spriteCache.set(cacheKey, sprites);
       return sprites;
     }
-    const char = variant ?? loadedCharacters[palette];
+    const char =
+      variant ?? (isUser && userTemplate ? userTemplate.open : loadedCharacters[palette]);
     const d = char.down;
     const u = char.up;
     const rt = char.right;

@@ -60,8 +60,11 @@ Characters are grouped by project: the git checkout a session runs in, so a work
 ## Click to focus
 
 - **`cursor-agent` and `grok` in a terminal of this window:** clicking the character focuses that terminal. The hook script reports its own parent processes, and the extension matches one of them to the shell of one of its terminals. This works even though `cursor-agent` hides its working directory on Linux.
-- **Cursor chats:** shown, but there's nothing to focus. Cursor doesn't expose its chat panels to extensions.
-- **Agents in an outside terminal (iTerm, tmux and so on):** shown when their folder belongs to the window, without a terminal to focus.
+- **Agents Window chats:** clicking the character opens the chat in the Agents Window, through Cursor's own `cursor://` link for a session id. The browser office does the same when it is open on the computer the chats run on. The link shows the chat and nothing more.
+- **Cursor editor chats:** clicking the character shows the chat when it belongs to this editor window and Cursor can find it by its id. Cursor documents no way to do this, so it may stop working with an update.
+- **Anything else** (iTerm, tmux, a chat of another editor window): the character is selected, and a note at the foot of the office names the session and says why it can't be opened.
+
+A click never approves, answers or sends anything.
 
 Terminal matching uses `/proc` on Linux and `ps` on macOS. On Windows the hook asks PowerShell for the process table once per session, only when it runs inside an editor terminal, and caches the answer under `%TEMP%\pixel-agents-ancestry` ([Windows notes](../README.md#windows-notes)).
 
@@ -72,8 +75,17 @@ Terminal matching uses `/proc` on Linux and `ps` on macOS. On Windows the hook a
 | Working on a tool                  | each tool call, reported when it finishes (Cursor has no non-blocking "tool started" hook) | each tool call, reported when it finishes        |
 | Thinking                           | `afterAgentThought`                                                                        | a running Agents Window turn (non-empty WAL)     |
 | Done                               | `stop` (Cursor sends no "waiting for input" signal)                                        | `Stop`, `StopFailure`                            |
-| Needs approval / Waiting for input | —                                                                                          | a `Notification` about an approval or a question |
+| Needs approval / Waiting for input | an Agents Window chat only (below)                                                         | a `Notification` about an approval or a question |
 | Leaves                             | `sessionEnd` (closing the chat or exiting the CLI)                                         | `SessionEnd`                                     |
+
+**Agents Window chats waiting on you.** Neither the hooks nor the session files say that a chat waits for an approval or an answer, so the office also reads the end of the Agents Window's own log, `~/.grok/agent-host-daemon/daemon.log`, while Cursor or Grok live updates are on. A chat then joins the line at the approvals desk when it asks to run a command, holds up an edit or a delete for your approval, or asks a question, and leaves it once you answer or its turn ends. The office only reads: it changes neither the log nor the session's database, and keeps nothing but event names, tool names, ids and times, never a command or a chat's text.
+
+- With several chats running, the log line's call id is looked up in their session files. A wait that can't be placed on exactly one chat is not shown on any.
+- It shows a few seconds late: the log is read every 3 s, and a delete counts as waiting once it has been open for 3 s.
+- A wait that began before the office started isn't shown. MCP approvals aren't either.
+- The log is the app's internals, not something it promises. If an update changes it, chats stop joining the line and everything else works as before.
+
+Cursor's editor chats have no such signal, so they show no approval.
 
 ## Removing it
 

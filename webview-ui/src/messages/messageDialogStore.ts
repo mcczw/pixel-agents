@@ -29,6 +29,7 @@ export interface MessageSpeaker {
 export interface MessageDialog {
   key: number;
   from: MessageSpeaker;
+  /** Empty for a notice about `from` itself (sessionNotOpened.ts). */
   to: MessageSpeaker[];
   /** The Message's gist: one short line. */
   text: string;

@@ -29,8 +29,9 @@ import {
   UNDERWEAR,
 } from '../../../core/src/characters/slots.js';
 import { partArt } from '../../../core/src/characters/wardrobe.js';
+import { isUserCharacter } from '../../../core/src/userCharacter.js';
 import { characterPreviewPng, characterRenderer } from '../characterArt.js';
-import { getCharacterProfiles, getWardrobeItems } from '../characterProfilesStore.js';
+import { getCharacterProfiles, getRoster, getWardrobeItems } from '../characterProfilesStore.js';
 import { CHARACTER_PREVIEW_LIMIT } from '../constants.js';
 import { getPaletteCount } from '../paletteAssigner.js';
 import type { CharacterEdits } from './characterEdits.js';
@@ -136,7 +137,8 @@ export function wardrobeListing(renderer: CharacterRenderer): Record<string, unk
 export interface OfficeCharacter {
   id: string;
   name: string | null;
-  palette: number;
+  /** Null for the user's own character, which no agent wears. */
+  palette: number | null;
   body: string;
   eyeShape: string;
   eyeRows: string;
@@ -177,14 +179,16 @@ function describeCharacter(
   return {
     id: characterIdOf(p, index),
     name: p.name || null,
-    palette: index,
+    palette: isUserCharacter(p) ? null : index,
     body: p.body,
     eyeShape: eyeShape(p).id,
     eyeRows: p.eyeRows ?? DEFAULT_EYE_ROWS,
     parts,
     colors,
     editedPieces: Object.keys(p.edits ?? {}),
-    directories: directories.filter((d) => d.characters?.includes(index)).map((d) => d.name),
+    directories: isUserCharacter(p)
+      ? []
+      : directories.filter((d) => d.characters?.includes(index)).map((d) => d.name),
     agents: wearers,
   };
 }
@@ -193,7 +197,7 @@ function describeCharacter(
 export interface CharacterPreview {
   id: string;
   name: string | null;
-  palette: number;
+  palette: number | null;
   png: Buffer;
 }
 
@@ -221,28 +225,28 @@ export function createCharacterOps(
         if (agent.palette === undefined) continue;
         wearers.set(agent.palette, [...(wearers.get(agent.palette) ?? []), id]);
       }
-      const profiles = getCharacterProfiles();
+      const profiles = getRoster();
       return {
         characters: profiles.map((p, i) =>
-          describeCharacter(r, p, i, directories, wearers.get(i) ?? []),
+          describeCharacter(r, p, i, directories, isUserCharacter(p) ? [] : (wearers.get(i) ?? [])),
         ),
-        externalSprites: Math.max(0, getPaletteCount() - profiles.length),
+        externalSprites: Math.max(0, getPaletteCount() - getCharacterProfiles().length),
       };
     },
 
     characterAt(ref) {
-      const found = findCharacter(getCharacterProfiles(), ref);
+      const found = findCharacter(getRoster(), ref);
       return found.ok
         ? {
             id: characterIdOf(found.profile, found.index),
             name: found.profile.name ?? '',
-            palette: found.index,
+            palette: isUserCharacter(found.profile) ? null : found.index,
           }
         : { palette: ref };
     },
 
     previews(refs) {
-      const profiles = getCharacterProfiles();
+      const profiles = getRoster();
       const indices: number[] = [];
       for (const ref of refs) {
         const found = findCharacter(profiles, ref);
@@ -255,7 +259,7 @@ export function createCharacterOps(
         previews: indices.slice(0, CHARACTER_PREVIEW_LIMIT).map((index) => ({
           id: characterIdOf(profiles[index], index),
           name: profiles[index].name || null,
-          palette: index,
+          palette: isUserCharacter(profiles[index]) ? null : index,
           png: characterPreviewPng(profiles[index], { items }),
         })),
         asked: indices.length,

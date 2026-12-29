@@ -21,6 +21,13 @@ export interface TranscriptRoot {
   path: string;
 }
 
+/** The Agents Window's folder among `roots`: its sessions and its daemon's log. */
+export function agentsWindowRoot(roots: readonly TranscriptRoot[]): string | undefined {
+  return roots.find(
+    (root) => root.surface === 'grok-build' && path.basename(root.path) !== 'sessions',
+  )?.path;
+}
+
 /** Roots the local-transcript pollers scan, Grok Build first. */
 export function localTranscriptRoots(
   home: string = os.homedir(),

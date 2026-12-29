@@ -46,6 +46,7 @@ export function pollingHookShim(provider: PollingProvider): HookProvider {
     permissionExemptTools: new Set(),
     subagentToolNames: new Set(),
     readingTools: provider.readingTools,
+    sessionPlace: (sessionId) => provider.sessionPlace?.(sessionId) ?? null,
   };
 }
 
