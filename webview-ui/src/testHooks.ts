@@ -166,6 +166,7 @@ export function installTestHooks(officeStateRef: { current: OfficeState | null }
       waitingAwaitingInput: ch.waitingAwaitingInput,
       isHeadless: ch.isHeadless,
       isGreeter: ch.isGreeter,
+      isUser: ch.isUser,
       spawnHeld: ch.spawnHeld,
       palette: ch.palette,
       repeat: ch.repeat,

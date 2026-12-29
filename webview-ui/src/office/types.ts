@@ -20,6 +20,7 @@ export type {
 export { Direction, TileType } from '../../../core/src/layout/types.js';
 import type { Direction } from '../../../core/src/layout/types.js';
 import type { AgentWorktree } from '../../../core/src/messages.js';
+import type { LoungeStay } from './engine/lounge.js';
 
 export const CharacterState = {
   IDLE: 'idle',
@@ -176,6 +177,14 @@ export interface Character extends Blinker {
    *  false/undefined when the agent simply finished its turn (checkmark only,
    *  label falls through to idle). */
   waitingAwaitingInput?: boolean;
+  /** A permission request is unanswered: set and cleared with the permission bubble, but
+   *  not by a click that only hides it. */
+  permissionPending?: boolean;
+  /** The user sent it somewhere by hand (a seat, a tile): it keeps out of the approvals
+   *  line and the Lounge until its agent's status next changes, or it strolls off. */
+  handPlaced?: boolean;
+  /** Its stay in the Lounge, while its agent is done (engine/lounge.ts). */
+  lounge?: LoungeStay;
   /** Countdown timer for bubble (waiting: 2→0, permission: unused) */
   bubbleTimer: number;
   /** Timer to stay seated while inactive after seat reassignment (counts down to 0) */
@@ -214,6 +223,9 @@ export interface Character extends Blinker {
    *  per-consumer guard reads this flag. It exists for the render/e2e snapshot
    *  (testHooks.getCharacters) to tell the greeter from agents. */
   isGreeter?: boolean;
+  /** The user's own character, at the approvals desk. A marker for the render/e2e snapshot
+   *  like `isGreeter`: it lives in OfficeState.userCharacter, outside the agent map. */
+  isUser?: boolean;
 
   // -- Agent Teams --
   /** Team name this agent belongs to */

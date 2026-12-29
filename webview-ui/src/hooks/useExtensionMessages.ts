@@ -343,6 +343,7 @@ export function useExtensionMessages(
       for (const id of incoming) {
         os.setAgentTool(id, null);
         os.setAgentActive(id, false);
+        os.clearWaits(id);
       }
     };
 
@@ -612,9 +613,8 @@ export function useExtensionMessages(
         os.setAgentTool(id, toolName);
         os.setAgentActive(id, true);
         // Don't clear the permission bubble if the hook already confirmed permission is needed
-        if (!permissionActive) {
-          os.clearPermissionBubble(id);
-        }
+        if (permissionActive) os.showPermissionBubble(id);
+        else os.clearPermissionBubble(id);
         // Create sub-agent character for Task/Agent tool subtasks.
         // agentToolStart for Task/Agent is always emitted via JSONL (with the stable
         // toolu_* id), never from the hook path — handlePreToolUse skips these tools.

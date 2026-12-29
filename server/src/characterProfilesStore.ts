@@ -2,8 +2,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { type CharacterProfile, parseCharacterProfiles } from '../../core/src/characterProfiles.js';
+import type { CharacterProfile } from '../../core/src/characterProfiles.js';
 import { DEFAULT_CHARACTER_PROFILES } from '../../core/src/defaultCharacterProfiles.js';
+import { agentProfiles, parseRoster, withUserCharacter } from '../../core/src/userCharacter.js';
 import { parseWardrobeItems, type WardrobeItem } from '../../core/src/wardrobeItems.js';
 import {
   CHARACTER_PROFILES_FILE_NAME,
@@ -70,12 +71,14 @@ function cachedJsonFile<T>(opts: {
   };
 }
 
-/** characters.json: the character profiles. Absent means the six defaults. */
+/** characters.json: the character profiles, the user's own last. Absent means the six
+ *  defaults; a file from before the user's own existed gets it as it is read (nothing is
+ *  written until the user saves). */
 export const characterProfilesFile = cachedJsonFile<CharacterProfile[]>({
   fileName: CHARACTER_PROFILES_FILE_NAME,
   label: 'character profiles',
-  parse: parseCharacterProfiles,
-  fallback: () => structuredClone([...DEFAULT_CHARACTER_PROFILES]),
+  parse: (value) => parseRoster(value),
+  fallback: () => withUserCharacter(structuredClone([...DEFAULT_CHARACTER_PROFILES])),
 });
 
 /** wardrobe-items.json: the custom wardrobe items. Absent means none. */
@@ -86,9 +89,15 @@ export const wardrobeItemsFile = cachedJsonFile<WardrobeItem[]>({
   fallback: () => [],
 });
 
-/** The saved profiles, or the defaults. Read from disk once, then served from the cache. */
-export function getCharacterProfiles(): CharacterProfile[] {
+/** Every saved profile (or the defaults), the user's own last: what the office is sent and
+ *  the Characters view edits. Read from disk once, then served from the cache. */
+export function getRoster(): CharacterProfile[] {
   return characterProfilesFile.get();
+}
+
+/** The characters agents can wear, in palette order: the roster without the user's own. */
+export function getCharacterProfiles(): readonly CharacterProfile[] {
+  return agentProfiles(getRoster());
 }
 
 /** The saved custom wardrobe items (none when absent). Read once, then served from the cache. */

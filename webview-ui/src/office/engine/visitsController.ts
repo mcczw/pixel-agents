@@ -1,3 +1,4 @@
+import type { StandingSpot } from '../../../../core/src/layout/approvals.js';
 import { facingDirection, type VisitSpot } from '../../../../core/src/layout/visitSpot.js';
 import {
   BUILDOUT_WORK_TAIL_SEC,
@@ -19,8 +20,8 @@ export interface VisitWorld {
   /** A free tile beside `target` for `ch` to stand on, facing it: reachable
    *  from where it stands, not where anyone else stands or is headed. */
   spotBeside(ch: Character, target: readonly Tile[]): VisitSpot | null;
-  /** Send an agent's character back to its seat (it drops its errands). */
-  sendToSeat(agentId: number): void;
+  /** Walk a character with no errand left back to its seat. */
+  walkToSeat(ch: Character): void;
 }
 
 function newVisit(stops: VisitStop[], then: VisitEnd): CharacterVisit {
@@ -113,9 +114,35 @@ class MessageShow implements Errand {
   }
 }
 
+/** Standing in the approvals line until the user answers (approvalsLine.ts moves it up
+ *  and ends it). `onLost`: its place can't be walked to. */
+class WaitInLine implements Errand {
+  private readonly world: VisitWorld;
+  readonly visit: CharacterVisit;
+  private readonly onLost: () => void;
+
+  constructor(world: VisitWorld, stop: VisitStop, onLost: () => void) {
+    this.world = world;
+    this.visit = newVisit([stop], 'stay');
+    this.onLost = onLost;
+  }
+
+  step(ch: Character, dt: number): Exclude<VisitEnd, 'stay'> | null {
+    if (this.world.walk(ch, this.visit, dt) === 'visiting') return null;
+    this.onLost();
+    return 'seat';
+  }
+}
+
 function topOf(ch: Character): Errand | undefined {
   const errands = ch.errands;
   return errands ? errands[errands.length - 1] : undefined;
+}
+
+/** Take an uncovered errand up again from where its character stands: walked to its stop anew. */
+function resume(errand: Errand): void {
+  errand.visit.arrived = false;
+  errand.visit.lingerLeft = 0;
 }
 
 /** Whether a character can be sent anywhere (not a helper, not leaving). */
@@ -124,9 +151,9 @@ function canGo(ch: Character | undefined): ch is Character {
 }
 
 /**
- * The office's Visits, Message shows and Buildout work: each character's
- * errand stack (`Character.errands`) — the server Visit at the bottom, a
- * local errand pushed above it; the top one moves the character, and
+ * The office's Visits, Message shows, Buildout work and approvals line: each character's
+ * errand stack (`Character.errands`) — the server Visit at the bottom, a place in the
+ * approvals line above it, other local errands pushed above those; the top one moves the character, and
  * finishing it uncovers the one below (walked again from where it stands),
  * else hands the character back to the usual FSM.
  */
@@ -155,9 +182,11 @@ export class VisitsController {
     const key = JSON.stringify({ stops, then });
     if (this.visitKeys.get(agentId) === key) return true;
     this.visitKeys.set(agentId, key);
-    // Local errands under way give way, a Message's gist and all: the server's Visit wins.
+    // Local errands under way give way, a Message's gist and all: the server's Visit wins,
+    // once an agent waiting in the approvals line has its answer.
     const stopsCopy = stops.map((s) => ({ ...s }));
-    ch.errands = [new ServerVisit(this.world, newVisit(stopsCopy, then))];
+    const inLine = (ch.errands ?? []).filter((e) => e instanceof WaitInLine);
+    ch.errands = [new ServerVisit(this.world, newVisit(stopsCopy, then)), ...inLine];
     ch.saying = null;
     ch.seatTimer = 0;
     return true;
@@ -181,6 +210,48 @@ export class VisitsController {
   drop(ch: Character): void {
     ch.errands = undefined;
     ch.saying = null;
+  }
+
+  /**
+   * Put a character in the approvals line at `spot`, or move it there when it is in it
+   * already. It goes at once, or once the Message it is showing is over; Buildout work is
+   * dropped, a server Visit resumes afterwards. False for one that can't go.
+   */
+  standInLine(agentId: number, spot: StandingSpot, onLost: () => void): boolean {
+    const ch = this.world.characters.get(agentId);
+    if (!canGo(ch)) return false;
+    const place = ch.errands?.find((e) => e instanceof WaitInLine);
+    const stop = place?.visit.stops[0];
+    if (place && stop) {
+      if (stop.col === spot.col && stop.row === spot.row && stop.dir === spot.dir) return true;
+      Object.assign(stop, spot);
+      place.visit.arrived = false;
+      return true;
+    }
+    const errands = (ch.errands ?? []).filter((e) => !(e instanceof BuildoutWork));
+    const above = errands.filter((e) => e instanceof MessageShow);
+    const under = errands.filter((e) => !(e instanceof MessageShow));
+    ch.errands = [...under, new WaitInLine(this.world, { ...spot }, onLost), ...above];
+    ch.seatTimer = 0;
+    return true;
+  }
+
+  /** Take a character out of the approvals line: back to what it was on, else its desk
+   *  (a finished one goes where finished agents go). */
+  leaveLine(agentId: number): void {
+    const ch = this.world.characters.get(agentId);
+    const top = ch && topOf(ch);
+    if (!ch || !top || !this.inLine(ch)) return;
+    ch.errands = ch.errands!.filter((e) => !(e instanceof WaitInLine));
+    if (!(top instanceof WaitInLine)) return;
+    const under = topOf(ch);
+    if (under) resume(under);
+    else this.release(ch, ch.isActive ? 'seat' : 'wander');
+  }
+
+  /** Whether a character has a place in the approvals line. */
+  inLine(ch: Character): boolean {
+    return ch.errands?.some((e) => e instanceof WaitInLine) ?? false;
   }
 
   /** Forget an agent that left (its next visit, even the same one, goes). */
@@ -257,10 +328,10 @@ export class VisitsController {
 
   /** Send a Buildout's builder to work beside `origin` for `lingerSec` (a
    *  local errand, like a Message show's). A Message show under way keeps its
-   *  sender; a server Visit it was on resumes afterwards. */
+   *  sender, the approvals line whoever waits in it; a server Visit it was on resumes afterwards. */
   sendBuilder(agentId: number, origin: Tile, lingerSec: number): void {
     const ch = this.world.characters.get(agentId);
-    if (!canGo(ch) || topOf(ch) instanceof MessageShow) return;
+    if (!canGo(ch) || topOf(ch) instanceof MessageShow || this.inLine(ch)) return;
     const spot = this.world.spotBeside(ch, [origin]);
     if (!spot) return;
     const stop: VisitStop = {
@@ -304,9 +375,7 @@ export class VisitsController {
       ch.errands!.pop();
       const under = topOf(ch);
       if (under) {
-        // Taken up again from where it stands: walked to its stop anew.
-        under.visit.arrived = false;
-        under.visit.lingerLeft = 0;
+        resume(under);
       } else this.release(ch, end);
     }
     return true;
@@ -316,7 +385,7 @@ export class VisitsController {
   private release(ch: Character, then: Exclude<VisitEnd, 'stay'>): void {
     ch.errands = undefined;
     if (then === 'seat' && ch.seatId) {
-      this.world.sendToSeat(ch.id);
+      this.world.walkToSeat(ch);
       return;
     }
     ch.wanderTimer =

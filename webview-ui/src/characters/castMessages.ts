@@ -5,11 +5,11 @@
  */
 
 import type { CharacterDirectionSprites } from '../../../core/src/assets/types.js';
-import { parseCharacterProfiles } from '../../../core/src/characterProfiles.js';
 import type {
   CharacterProfilesLoaded,
   RecentCharactersLoaded,
 } from '../../../core/src/messages.js';
+import { parseRoster } from '../../../core/src/userCharacter.js';
 import { parseWardrobeItems } from '../../../core/src/wardrobeItems.js';
 import { castStore } from './castStore.js';
 import { setExternalCharacterSprites } from './officeSprites.js';
@@ -28,7 +28,7 @@ export function handleCastMessage(msg: { type?: unknown }, office: CastOffice): 
     for (const look of loaded.agentLooks ?? [])
       office.setAgentLook(look.id, look.palette, look.repeat);
     castStore.receiveProfiles(
-      parseCharacterProfiles(loaded.profiles),
+      parseRoster(loaded.profiles),
       loaded.saveId,
       loaded.items ? (parseWardrobeItems(loaded.items) ?? undefined) : undefined,
     );

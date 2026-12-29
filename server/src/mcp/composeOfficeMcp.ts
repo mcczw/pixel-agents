@@ -15,7 +15,7 @@ import { greeterPalette } from '../../../core/src/greeterCharacter.js';
 import type { ServerMessage } from '../../../core/src/messages.js';
 import { characterRenderer } from '../characterArt.js';
 import { commitCharacterProfiles } from '../characterProfilesPersistence.js';
-import { getCharacterProfiles, getWardrobeItems } from '../characterProfilesStore.js';
+import { getCharacterProfiles, getRoster, getWardrobeItems } from '../characterProfilesStore.js';
 import { getOfficeMcpConsent, readConfig } from '../configPersistence.js';
 import {
   setDirectoryCharacters,
@@ -142,7 +142,7 @@ export function composeOfficeMcp(surface: OfficeMcpSurface): OfficeMcpFeature {
   });
 
   const characterEdits = createCharacterEdits({
-    profiles: getCharacterProfiles,
+    profiles: getRoster,
     renderer: () => characterRenderer(getWardrobeItems()),
     // Every Directory of the office: the user's with their default characters, the
     // host's with none (a host Directory's defaults are the user's to choose in

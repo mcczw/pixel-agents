@@ -24,6 +24,9 @@ export const WANDER_MOVES_BEFORE_REST_MIN = 3;
 export const WANDER_MOVES_BEFORE_REST_MAX = 6;
 export const SEAT_REST_MIN_SEC = 120.0;
 export const SEAT_REST_MAX_SEC = 240.0;
+/** How long an agent keeps its place in the approvals line after its wait ends, before it
+ *  walks off: long enough for a reconnect to repeat a wait still on. */
+export const APPROVALS_LINE_LEAVE_SEC = 0.5;
 /** A helper (sub-agent) stays within this many tiles of its lead, any direction. */
 export const HELPER_FOLLOW_RADIUS_TILES = 2;
 /** A helper between two tool calls keeps sitting; it stands only after waiting this long. */
@@ -299,6 +302,11 @@ export const AGENT_ACTIVITY_TEXT = {
 /** Reserved character id for the Intro's greeter. Far outside both real agent
  *  ids (positive) and sub-agent ids (small negatives from -1 down). */
 export const GREETER_ID = -1_000_000_000;
+/** The user's own character at the approvals desk (OfficeState.userCharacter): outside the
+ *  agent map like the greeter, below every sub-agent's id. */
+export const USER_CHARACTER_OFFICE_ID = -1_000_000_001;
+/** The palette it is drawn by: no agent's, since those are indices from 0. */
+export const USER_PALETTE = -1;
 export { GREETER_CHARACTER_ID } from '../../core/src/greeterCharacter.js';
 /** Stacking order for the Intro's dialog. Deliberately BELOW the modal stack
  *  (ui/Modal defaults to 50, ChangelogModal 51, the migration notice z-100): the

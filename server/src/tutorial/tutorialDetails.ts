@@ -26,7 +26,7 @@ export function describeTutorialQuest(
       const had = new Set(from.characterIds);
       const made = office.characters
         .listCharacters()
-        .characters.filter((c) => !had.has(c.id))
+        .characters.filter((c) => c.palette !== null && !had.has(c.id))
         .map(({ name, body, parts, colors }) => ({
           name,
           body,

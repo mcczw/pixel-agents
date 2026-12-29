@@ -69,6 +69,11 @@ export function resendAgentActivity(
       });
     }
 
+    // A permission wait no tool row carried (a session followed by hooks alone).
+    if (agent.permissionSent && agent.activeToolStatuses.size === 0) {
+      send({ type: 'agentToolPermission', id });
+    }
+
     // 4. Waiting status, or active: a turn between two tools has no live tool
     // to say so, and a restored agent starts at rest.
     if (agent.isWaiting) {
@@ -76,6 +81,7 @@ export function resendAgentActivity(
         type: 'agentStatus',
         id,
         status: 'waiting',
+        ...(agent.awaitingAnswer ? { awaitingInput: true } : {}),
       });
     } else if (agent.turnActive) {
       send({ type: 'agentStatus', id, status: 'active' });

@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { isUserCharacter } from '../../../../core/src/userCharacter.js';
 import { PixelIcon } from '../../components/ui/PixelIcon.js';
 import { castStore } from '../castStore.js';
 import { ArmedButton } from './ArmedButton.js';
@@ -79,12 +80,19 @@ export function RosterPane() {
               onClick={() => castStore.select(i)}
             >
               <SpriteCanvas sheet={renderer.sheet(p)} view={FRONT} scale={2} dpr={dpr} />
-              <span className="chv-card-file">char_{i}</span>
+              <span
+                className="chv-card-file"
+                title={
+                  isUserCharacter(p) ? 'Your own character: sits at the approvals desk' : undefined
+                }
+              >
+                {isUserCharacter(p) ? 'you' : `char_${i}`}
+              </span>
             </button>
             <input
               value={p.name ?? ''}
               placeholder="Name"
-              aria-label={`Name for char_${i}`}
+              aria-label={isUserCharacter(p) ? 'Name for you' : `Name for char_${i}`}
               onChange={(e) => {
                 const name = e.target.value;
                 castStore.updateAt(i, (draft) => {
@@ -92,7 +100,7 @@ export function RosterPane() {
                 });
               }}
             />
-            {cast.profiles.length > 1 && (
+            {castStore.canRemove(i) && (
               <button
                 type="button"
                 className="chv-card-x"
@@ -160,7 +168,7 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
           as={ViewButton}
           label="Remove"
           confirmLabel="Tap to confirm"
-          disabled={cast.profiles.length < 2}
+          disabled={!castStore.canRemove(cast.current)}
           onConfirm={run(() => actions.remove(cast.current))}
         />
         <ViewButton primary onClick={run(() => void actions.saveRoster())}>

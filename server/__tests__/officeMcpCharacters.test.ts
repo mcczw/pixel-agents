@@ -168,7 +168,9 @@ describe('list_wardrobe and list_characters (composed server, seeded roster)', (
       [5, 'char-5', 'Volt'],
       [6, 'twin-a', 'Twin'],
       [7, 'twin-b', 'Twin'],
+      [null, 'user', 'You'],
     ]);
+    expect(characters.at(-1)).toMatchObject({ users_own: true, directories: [], agents: [] });
 
     const suit = characters[0];
     expect(suit).toMatchObject({
