@@ -179,7 +179,9 @@ export function findApprovalsDesk(
         .filter(open)
         .sort((a, b) => across(a, place, dc) - across(b, place, dc))[0];
       if (!first) return;
-      const places = placesFrom(first, dir, open);
+      const inFront = (t: TilePos): boolean =>
+        (t.col - first.col) * dc + (t.row - first.row) * dr >= 0 && open(t);
+      const places = placesFrom(first, dir, inFront);
       const line = places.map((tile, i) => ({
         ...tile,
         dir: i === 0 ? OPPOSITE[dir] : wayTo(tile, places[i - 1]),

@@ -526,11 +526,11 @@ function App() {
       const os = getOfficeState();
       const focusId = os.terminalOwnerOf(agentId);
       transport.send({ type: 'focusAgent', id: focusId });
-      // Standalone: focusAgent is a no-op server-side (there's no editor to
-      // raise a panel in), so focus is resolved here — reveal the agent's tab
+      // The host brings the session up (server/src/focusSession.ts), except one
+      // with a pane in this office, which is shown here: reveal the agent's tab
       // (desktop drawer) and slide to the terminal page (mobile). A Teammate
       // without a terminal of its own runs in its Lead's, so it reveals that
-      // one (VS Code resolves the same way server-side).
+      // one (the host resolves the same way).
       const leadId = os.characters.get(focusId)?.leadAgentId;
       const terminalId =
         leadId !== undefined && !terminalAgentIds.includes(focusId) ? leadId : focusId;
@@ -544,9 +544,8 @@ function App() {
 
   // Desktop card click. A card with a terminal pane is its tab: show that
   // pane and select + follow the character. Without one (VS Code, or a
-  // watch-only standalone session) ask the host to raise the agent's own
-  // terminal — VS Code shows the editor terminal, standalone has nothing to
-  // show — and select its character so the office follows the click.
+  // watch-only standalone session) ask the host to bring the agent's session
+  // up — and select its character so the office follows the click.
   const { select: selectTerminal } = terminalDrawer;
   const handleCardSelect = useCallback(
     (card: Card) => {

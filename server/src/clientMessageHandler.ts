@@ -53,6 +53,7 @@ import {
 } from './directories.js';
 import { collectDirectorySuggestions } from './directorySuggestions.js';
 import type { ExternalAssets, OfficeAssets } from './externalAssets.js';
+import { focusSession } from './focusSession.js';
 import { hostDirectory } from './hostDirectory.js';
 import { readLayoutFromFile, writeLayoutToFile } from './layoutPersistence.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
@@ -142,6 +143,12 @@ export interface ClientMessageContext {
    *  lock and the editor's "Undo <agent>'s edit" are answered. Absent = no MCP,
    *  those messages ignored. */
   officeMcp?: OfficeMcpFeature;
+  /** Open an app's link on this computer: a click on an agent whose session an app here
+   *  shows (standalone only: under VS Code the window's own panel does). Absent =
+   *  `focusAgent` ignored. */
+  openLink?: (url: string) => Promise<boolean>;
+  /** The office is open on this computer (a loopback Host): what a click opens is seen. */
+  onHost?: boolean;
   /** This connection, as the editing lock keys its report (dropped when it closes). */
   client?: object;
 }
@@ -576,10 +583,24 @@ export function handleClientMessage(
       });
       break;
 
+    case 'focusAgent': {
+      // An agent with a pane here is shown by the office itself; any other's session is
+      // brought up in the app it runs in, where there is a way.
+      const { openLink, ptyManager, onHost = false } = ctx;
+      if (!runtime || !openLink || typeof msg.id !== 'number') break;
+      void focusSession(store, msg.id, {
+        providerOf: (agent) => runtime.providerOf(agent),
+        showTerminal: (agent) => ptyManager?.has(agent.id) ?? false,
+        openLink,
+        onHost,
+      })
+        .then((answer) => answer && send({ ...answer }))
+        .catch((err: unknown) => console.error('[Pixel Agents] Focus failed:', err));
+      break;
+    }
+
     default:
-      // focusAgent is handled entirely client-side in standalone (it focuses the
-      // drawer tab, which the server has no say in). exportLayout / importLayout
-      // still require IDE-specific handling.
+      // exportLayout / importLayout still require IDE-specific handling.
       break;
   }
 }

@@ -22,7 +22,12 @@ import {
   pickTools,
   readIntro,
 } from '../../helpers/intro';
-import { expectContextGauge, expectOverlayCount, expectOverlayVisible } from '../../helpers/office';
+import {
+  expectContextGauge,
+  expectNoOverlay,
+  expectOverlayCount,
+  expectOverlayVisible,
+} from '../../helpers/office';
 import type { RecordedServerMessage } from '../../helpers/standalone';
 import { getClaudeProjectDir } from '../../helpers/team';
 import {
@@ -95,6 +100,8 @@ test.describe('Standalone / hooks', () => {
       session_id: sessionId,
       hook_event_name: 'PostToolUse',
     });
+    // The approved call has run: nothing waits for the user any more.
+    await expectNoOverlay(page, 'Needs approval');
     const postToolMessages = await standalone.drainMessages();
     expect(
       postToolMessages.some(
@@ -104,7 +111,6 @@ test.describe('Standalone / hooks', () => {
           message.id === toolStart?.id,
       ),
     ).toBe(true);
-    await expectOverlayVisible(page, 'Needs approval');
 
     await sendHookEvent(standalone.hookServerConfig, {
       session_id: sessionId,

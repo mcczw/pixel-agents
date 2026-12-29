@@ -12,6 +12,8 @@ import {
   USER_CHARACTER_OFFICE_ID,
   WAITING_BUBBLE_DURATION_SEC,
 } from '../src/constants.js';
+import { messageDialogs } from '../src/messages/messageDialogStore.js';
+import { showSessionNotOpened } from '../src/messages/sessionNotOpened.js';
 import { applyAgentVisit } from '../src/office/engine/agentVisit.js';
 import { OfficeState } from '../src/office/engine/officeState.js';
 import type { LoadedAssetData } from '../src/office/layout/furnitureCatalog.js';
@@ -99,8 +101,8 @@ function layoutOf(
     tiles,
     furniture,
     areas: [
-      ...(approvals ? [{ label: 'Approvals', color: '#111111' }] : []),
-      ...(lounge ? [{ label: 'Lounge', color: '#222222' }] : []),
+      ...(approvals ? [{ label: 'Approvals', color: 'orange' }] : []),
+      ...(lounge ? [{ label: 'Lounge', color: 'gray' }] : []),
     ],
     areaTiles: tiles.map((_, i) => {
       const col = i % COLS;
@@ -463,5 +465,50 @@ describe('the Lounge', () => {
     os.setAgentActive(1, true);
     run(os, 12);
     expect(at(os, 1)).toEqual(home(1));
+  });
+});
+
+describe('a click on an agent the user is wanted by', () => {
+  /** The agent a click on `id`'s chest lands on, and whose session that brings up. */
+  function clicked(os: OfficeState, id: number): number | null {
+    const ch = os.characters.get(id)!;
+    const hit = os.getCharacterAt(ch.x, ch.y - 8);
+    return hit === null ? null : os.terminalOwnerOf(hit);
+  }
+
+  test('finds it at its desk, on its way over and in line', () => {
+    const os = office();
+    expect(clicked(os, 3)).toBe(3);
+    os.showPermissionBubble(3);
+    run(os, 0.8);
+    expect(os.characters.get(3)!.state).toBe(CharacterState.WALK);
+    expect(clicked(os, 3)).toBe(3);
+    run(os, 10);
+    expect(at(os, 3)).toEqual([2, 3]);
+    expect(clicked(os, 3)).toBe(3);
+  });
+
+  test("a sub-agent's is its lead's, the lead in line or not", () => {
+    const os = office({}, 1);
+    const sub = os.addSubagent(1, 'task-1');
+    run(os, 2);
+    expect(clicked(os, sub)).toBe(1);
+    os.showPermissionBubble(1);
+    run(os, 10);
+    expect(clicked(os, sub)).toBe(1);
+  });
+
+  test('one that could not be brought up is said once, naming the agent and its Directory', () => {
+    const os = office({}, 1);
+    os.characters.get(1)!.directoryName = 'web-portal';
+    showSessionNotOpened(os, 1, 'It runs elsewhere.');
+    showSessionNotOpened(os, 1, 'It runs elsewhere.');
+    showSessionNotOpened(os, 99, 'Nobody.');
+    expect(messageDialogs()).toHaveLength(1);
+    expect(messageDialogs()[0]).toMatchObject({
+      from: { id: 1 },
+      to: [],
+      text: "This session (web-portal) can't be opened from here. It runs elsewhere.",
+    });
   });
 });

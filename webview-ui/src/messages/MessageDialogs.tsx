@@ -58,7 +58,7 @@ function MessageDialogBox({ dialog }: { dialog: MessageDialog }) {
       data-from={dialog.from.id}
       data-to={dialog.to.map((t) => t.id).join(',')}
       role="status"
-      aria-label={`${dialog.from.name} to ${toNames}: ${dialog.text}`}
+      aria-label={`${dialog.from.name}${toNames ? ` to ${toNames}` : ''}: ${dialog.text}`}
       title="Click to dismiss"
       className="intro-dialog-box relative w-full shrink-0 pt-8 pb-10 px-14 cursor-pointer select-none"
       onPointerEnter={() => hoverMessageDialog(dialog.key, true)}

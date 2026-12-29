@@ -20,6 +20,7 @@ import { formatToolStatus, readingToolNames, THINKING_TOOL } from '../hook/share
 import { readTranscriptActivity } from './parse.js';
 import { localTranscriptRoots, type TranscriptSurface } from './roots.js';
 import { scanLocalTranscripts } from './scan.js';
+import { agentsWindowPlace, cursorPlace } from './sessionPlace.js';
 
 interface SeenSession {
   toolId?: string;
@@ -56,6 +57,7 @@ export function localTranscriptPoller(surface: TranscriptSurface): PollingProvid
     intervalMs: LOCAL_TRANSCRIPT_POLL_INTERVAL_MS,
     readingTools: readingToolNames(['Read', 'Grep', 'Glob', 'read', 'grep', THINKING_TOOL]),
     formatToolStatus,
+    sessionPlace: surface === 'cursor' ? (id) => cursorPlace(id) : (id) => agentsWindowPlace(id),
     async poll(): Promise<PolledSessionEvent[]> {
       if (!surfaceEnabled(surface)) return [];
       const roots = localTranscriptRoots().filter((root) => root.surface === surface);

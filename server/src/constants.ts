@@ -22,6 +22,8 @@ export const CLEAR_IDLE_THRESHOLD_MS = 2000;
 
 // ── External Session Detection ──────────────────────────────
 export const EXTERNAL_SCAN_INTERVAL_MS = 3000;
+/** How long a link's opener may run before it is taken to have found the app. */
+export const LINK_OPENER_VERDICT_MS = 1500;
 /** How often local Cursor and Grok Build transcripts are scanned. */
 export const LOCAL_TRANSCRIPT_POLL_INTERVAL_MS = EXTERNAL_SCAN_INTERVAL_MS;
 /** A hooks-only + launch waits this long for the CLI's own session id. */

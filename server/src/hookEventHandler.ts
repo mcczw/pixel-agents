@@ -126,6 +126,11 @@ export class HookEventHandler {
     return this.providersById.get(providerId) ?? this.provider;
   }
 
+  /** The provider an agent's session belongs to. */
+  providerOf(agent: Pick<AgentState, 'providerId'>): HookProvider {
+    return agent.providerId === undefined ? this.provider : this.providerFor(agent.providerId);
+  }
+
   /** The provider a session already belongs to — its agent's, or its pending
    *  SessionStart's — or undefined for a session not seen yet. */
   private ownerOf(sessionId: string): string | undefined {

@@ -106,6 +106,8 @@ components:
         - $ref: '#/components/schemas/AgentVisit'
         # Message show (an agent messaged others through the Pixel Office MCP)
         - $ref: '#/components/schemas/AgentMessageShow'
+        # A click whose session can't be brought up
+        - $ref: '#/components/schemas/SessionNotOpened'
         # Layout
         - $ref: '#/components/schemas/LayoutPictureRequest'
         - $ref: '#/components/schemas/LayoutLoaded'
@@ -335,6 +337,22 @@ components:
           const: agentSelected
         id:
           type: integer
+
+    SessionNotOpened:
+      description: >-
+        A `focusAgent` whose session can't be brought up (no terminal here, and
+        no app or window the office can show it in), to its sender alone.
+      type: object
+      additionalProperties: false
+      required: [type, id, reason]
+      properties:
+        type:
+          const: sessionNotOpened
+        id:
+          type: integer
+        reason:
+          type: string
+          description: Why, in a sentence for the user.
 
     ExistingAgents:
       description: |
@@ -2405,7 +2423,10 @@ components:
             the Directory's base setting.
 
     FocusAgent:
-      description: Focus an agent's terminal.
+      description: >-
+        Bring an agent's session up: its terminal (or its Lead's), else the app
+        or window it runs in. Only ever shows it: nothing is typed, answered or
+        approved. Answered with `sessionNotOpened` when it can't be.
       type: object
       additionalProperties: false
       required: [type, id]
