@@ -179,6 +179,7 @@ describe('the approvals line', () => {
     const os = office();
     os.showPermissionBubble(2);
     run(os, 0.2);
+    expect(os.visits.standsInLine(os.characters.get(2)!)).toBe(false);
     finish(os, 3, true);
     run(os, 0.2);
     os.showPermissionBubble(1);
@@ -198,6 +199,7 @@ describe('the approvals line', () => {
     expect(os.characters.get(2)!.bubbleType).toBe('permission');
     expect(os.characters.get(1)!.bubbleType).toBe('permission');
     expect(os.characters.get(3)!.waitingAwaitingInput).toBe(true);
+    expect([1, 2, 3].every((id) => os.visits.standsInLine(os.characters.get(id)!))).toBe(true);
     // Their desks stay theirs.
     expect([1, 2, 3].map((id) => os.seats.get(`s${id}`)!.assigned)).toEqual([true, true, true]);
   });

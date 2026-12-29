@@ -254,6 +254,12 @@ export class VisitsController {
     return ch.errands?.some((e) => e instanceof WaitInLine) ?? false;
   }
 
+  /** Whether a character stands at its place in the approvals line, not on its way there. */
+  standsInLine(ch: Character): boolean {
+    const top = topOf(ch);
+    return top instanceof WaitInLine && top.visit.arrived;
+  }
+
   /** Forget an agent that left (its next visit, even the same one, goes). */
   forget(agentId: number): void {
     this.visitKeys.delete(agentId);

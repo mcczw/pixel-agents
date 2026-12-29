@@ -283,6 +283,11 @@ export const TOOL_OVERLAY_VERTICAL_OFFSET = 32;
 /** CSS px between the label's bottom and the sprite's top edge (or the bubble
  *  over it). Negative: most hair stops a little below that edge. */
 export const TOOL_OVERLAY_GAP_PX = -2;
+/** World px from a character's feet to where its label starts, right of it, and to that
+ *  label's middle, while it stands in the approvals line (over its head the label would
+ *  hide the one ahead). */
+export const LINE_LABEL_OFFSET_X = 12;
+export const LINE_LABEL_OFFSET_Y = 12;
 /** An agent label's text sizes, per size setting: whole pixels of the pixel
  *  font, never a scale transform. `normal` is the label as it always was. */
 export const AGENT_LABEL_FONT_PX = {

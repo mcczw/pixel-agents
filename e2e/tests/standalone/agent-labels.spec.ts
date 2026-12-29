@@ -10,6 +10,7 @@ import {
   sessionStartStartup,
   stop,
 } from '../../helpers/hooks';
+import { buildSeedLayout } from '../../helpers/layout-seed';
 import {
   expectOverlayCount,
   expectOverlayVisible,
@@ -186,23 +187,10 @@ function labelAndBubble(page: Page, id: string) {
   }, id);
 }
 
-/** The label over agent `id` once it stands still: an agent that needs the user
- *  first walks to the approvals desk. */
-async function restingLabel(page: Page, id: string) {
-  await expect
-    .poll(
-      async () => {
-        const before = (await labelAndBubble(page, id)).labelBottom;
-        await page.waitForTimeout(SETTLE_MS);
-        return (await labelAndBubble(page, id)).labelBottom - before;
-      },
-      { timeout: 30_000 },
-    )
-    .toBe(0);
-  return labelAndBubble(page, id);
-}
-
 test.describe('Standalone / the permission bubble switch', () => {
+  // No approvals desk: in its line a label stands beside its agent, bubble or not.
+  test.use({ standaloneOptions: { seedLayout: buildSeedLayout({ cols: 12, rows: 12 }) } });
+
   test('off, a permission request draws no "…" speech bubble and its label still reads Needs approval; on again, it returns @area:standalone', async ({
     page,
     standalone,
@@ -226,7 +214,7 @@ test.describe('Standalone / the permission bubble switch', () => {
     await expect(label).toBeVisible({ timeout: 10_000 });
     await expect(permissionBubbles(page)).toHaveCount(1);
     const id = (await label.getAttribute('data-agent-id'))!;
-    const withBubble = await restingLabel(page, id);
+    const withBubble = await labelAndBubble(page, id);
     // The label's foot stands on the bubble (overlapping its top edge a little).
     expect(withBubble.bubbleMiddle).not.toBeNull();
     expect(withBubble.labelBottom).toBeLessThan(withBubble.bubbleMiddle!);
@@ -238,7 +226,7 @@ test.describe('Standalone / the permission bubble switch', () => {
     await page.waitForTimeout(SETTLE_MS);
     await expect(permissionBubbles(page)).toHaveCount(0);
     await expectOverlayVisible(page, 'Needs approval');
-    const without = await restingLabel(page, id);
+    const without = await labelAndBubble(page, id);
     expect(without.bubbleMiddle).toBeNull();
     expect(without.labelBottom).toBeGreaterThan(withBubble.labelBottom);
 

@@ -62,6 +62,21 @@ test.describe('Standalone / Approvals desk', () => {
       await page.waitForTimeout(300);
     }
     await expect.poll(() => line(page, ids), { timeout: 30_000 }).toEqual([2, 3, 1]);
+    // Each says what it waits for beside it, clear of the ones ahead.
+    await expect
+      .poll(
+        async () => {
+          const boxes = [];
+          for (const id of [2, 3, 1]) {
+            const label = getOverlayByAgentId(page, id).locator(':scope > div');
+            await expect(label).toContainText('Needs approval');
+            boxes.push((await label.boundingBox())!);
+          }
+          return boxes.slice(1).every((box, i) => box.y >= boxes[i].y + boxes[i].height);
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(true);
 
     // The one in the middle is answered and carries on; the one behind it closes up.
     await sendHookEvent(hooks, preToolUseBash(session(3), 'echo again'));
