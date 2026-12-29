@@ -75,8 +75,17 @@ Terminal matching uses `/proc` on Linux and `ps` on macOS. On Windows the hook a
 | Working on a tool                  | each tool call, reported when it finishes (Cursor has no non-blocking "tool started" hook) | each tool call, reported when it finishes        |
 | Thinking                           | `afterAgentThought`                                                                        | a running Agents Window turn (non-empty WAL)     |
 | Done                               | `stop` (Cursor sends no "waiting for input" signal)                                        | `Stop`, `StopFailure`                            |
-| Needs approval / Waiting for input | —                                                                                          | a `Notification` about an approval or a question |
+| Needs approval / Waiting for input | an Agents Window chat only (below)                                                         | a `Notification` about an approval or a question |
 | Leaves                             | `sessionEnd` (closing the chat or exiting the CLI)                                         | `SessionEnd`                                     |
+
+**Agents Window chats waiting on you.** Neither the hooks nor the session files say that a chat waits for an approval or an answer, so the office also reads the end of the Agents Window's own log, `~/.grok/agent-host-daemon/daemon.log`, while Cursor or Grok live updates are on. A chat then joins the line at the approvals desk when it asks to run a command, holds up an edit or a delete for your approval, or asks a question, and leaves it once you answer or its turn ends. The office only reads: it changes neither the log nor the session's database, and keeps nothing but event names, tool names, ids and times, never a command or a chat's text.
+
+- With several chats running, the log line's call id is looked up in their session files. A wait that can't be placed on exactly one chat is not shown on any.
+- It shows a few seconds late: the log is read every 3 s, and a delete counts as waiting once it has been open for 3 s.
+- A wait that began before the office started isn't shown. MCP approvals aren't either.
+- The log is the app's internals, not something it promises. If an update changes it, chats stop joining the line and everything else works as before.
+
+Cursor's editor chats have no such signal, so they show no approval.
 
 ## Removing it
 
