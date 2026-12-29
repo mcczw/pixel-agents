@@ -28,6 +28,8 @@ export interface LocalTranscriptSession {
   mtimeMs: number;
   /** A non-empty WAL is newer than the JSONL, or the JSONL is not written yet. */
   inFlight: boolean;
+  /** The Agents Window session's WAL, where its running turn is written. */
+  walPath?: string;
 }
 
 function readJson(file: string): Record<string, unknown> | null {
@@ -173,7 +175,8 @@ function scanAgentHost(
     if (meta?.isArchived === true) continue;
     const cwd = workspaceOf(meta) ?? execConfigWorkspace(root, sessionId);
     const transcript = findTranscript(root, sessionId);
-    const wal = liveWal(path.join(sessionDir, 'session.sqlite-wal'));
+    const walPath = path.join(sessionDir, 'session.sqlite-wal');
+    const wal = liveWal(walPath);
     const activityMs = Math.max(transcript?.mtimeMs ?? 0, wal?.mtimeMs ?? 0);
     if (activityMs === 0) continue;
     const inFlight =
@@ -185,11 +188,12 @@ function scanAgentHost(
       {
         sessionId,
         surface,
-        transcriptPath: transcript?.file ?? path.join(sessionDir, 'session.sqlite-wal'),
+        transcriptPath: transcript?.file ?? walPath,
         cwd: cwd ?? '',
         label,
         mtimeMs: activityMs,
         inFlight,
+        walPath,
       },
       now,
       activeWithinMs,

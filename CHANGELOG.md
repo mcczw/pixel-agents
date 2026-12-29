@@ -8,6 +8,7 @@
 - **You, in the office** — Your character sits at the approvals desk, wearing the new crown. Rename and restyle it in **Characters**, like any other; the crown is in the wardrobe for everyone.
 - **The Lounge is for finished agents** — When a turn ends, the agent goes to sit in the Area named `Lounge`, and walks back to its own desk when the next one starts. Offices without a Lounge keep the old wandering.
 - **Click an agent to open its session** — A click brings up the agent's terminal, or its chat in the Agents Window. When the session can't be opened from the office, a note says which one it is and why. A click never approves or answers anything.
+- **Agents Window chats join the line** — A chat in the Agents Window that waits for you to approve a command, an edit or a delete, or to answer a question, walks to the approvals desk too, and goes back to work once you answer. The office reads this from the Agents Window's own log and only shows it.
 - **Grok Build Agents Window** — Chats in the Agents Window are shown as characters from their session files under `~/.grok/agent-host-daemon/`, grouped by project. Cursor hooks, `cursor-agent`, the `grok` CLI and Claude Code keep working. **+** launches the tool chosen in the Intro: Cursor opens that Directory in the Agents Window.
 
 ### Fixes
