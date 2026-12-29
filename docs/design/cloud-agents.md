@@ -8,7 +8,8 @@ The source is off until a key is stored.
 
 - VS Code: the application setting `pixel-agents.cloudAgentsApiKey`. VS Code cannot mark a `contributes.configuration` string as a password, so the value is visible in the Settings editor. Pixel Agents Settings → Cloud agents masks the field (`type=password`).
 - Standalone: `~/.pixel-agents/cloud-agents-key` (0600).
-- The office sends `setCloudAgentsApiKey { key }`. Empty clears it. `settingsLoaded` carries only `cloudAgentsKeySet` and `cloudAgentsStatus` (`noKey` | `connected` | `offline` | `badKey` | `noAccess`). The key is never logged, never put in `layout.json`, `config.json`, state files, or a ServerMessage.
+- The office sends `setCloudAgentsApiKey { key }`. Empty clears it. `settingsLoaded` carries only `cloudAgentsKeySet` and `cloudAgentsStatus` (`loading` | `noKey` | `connected` | `offline` | `badKey` | `noAccess`). The key is never logged, never put in `layout.json`, `config.json`, state files, or a ServerMessage.
+- Until the first poll has read the saved key, Settings says `Still loading the cloud agents key.` It does not say the key is missing. The saved key is left as it is. A status change is sent again as `settingsLoaded`.
 
 The key is a Cursor personal key. The narrowest documented permission is Run agents, which can also start billed work. Pixel Agents only reads.
 

@@ -231,8 +231,10 @@ describe('cloud agents key store', () => {
     const layout = path.join(os.homedir(), PIXEL_AGENTS_DIR, 'layout.json');
     if (fs.existsSync(config)) expect(fs.readFileSync(config, 'utf8')).not.toContain(FAKE_KEY);
     if (fs.existsSync(layout)) expect(fs.readFileSync(layout, 'utf8')).not.toContain(FAKE_KEY);
+    resetCloudAgentsStatusForTests();
     const snap = settingsSnapshot(undefined, { extensionVersion: 'test' });
     expect(snap.cloudAgentsKeySet).toBe(true);
+    expect(snap.cloudAgentsStatus).toBe('loading');
     expect(JSON.stringify(snap)).not.toContain(FAKE_KEY);
     await writeCloudAgentsApiKey('');
     expect(cloudAgentsKeyIsSet()).toBe(false);

@@ -51,8 +51,10 @@ export interface OfficeSettings {
   uploadDirectory: { path: string } | null;
   /** Whether a Cloud agents API key is stored. The key itself is never held here. */
   cloudAgentsKeySet: boolean;
-  /** Cloud agents source: no key, connected, offline, bad key, or no access. */
+  /** Cloud agents source: loading, no key, connected, offline, bad key, or no access. */
   cloudAgentsStatus: string;
+  /** False until a settings snapshot has said whether a key is stored. */
+  cloudAgentsSettingsReady: boolean;
 }
 
 const DEFAULTS: OfficeSettings = {
@@ -67,7 +69,8 @@ const DEFAULTS: OfficeSettings = {
   showHostDirectories: false,
   uploadDirectory: null,
   cloudAgentsKeySet: false,
-  cloudAgentsStatus: 'noKey',
+  cloudAgentsStatus: 'loading',
+  cloudAgentsSettingsReady: false,
 };
 
 let settings: OfficeSettings = DEFAULTS;
@@ -126,10 +129,10 @@ export function handleSettingsMessage(msg: { type?: unknown; [key: string]: unkn
         ? { uploadDirectory: { path: msg.uploadDirectory } }
         : {}),
       ...(typeof msg.cloudAgentsKeySet === 'boolean'
-        ? { cloudAgentsKeySet: msg.cloudAgentsKeySet }
+        ? { cloudAgentsKeySet: msg.cloudAgentsKeySet, cloudAgentsSettingsReady: true }
         : {}),
       ...(typeof msg.cloudAgentsStatus === 'string'
-        ? { cloudAgentsStatus: msg.cloudAgentsStatus }
+        ? { cloudAgentsStatus: msg.cloudAgentsStatus, cloudAgentsSettingsReady: true }
         : {}),
     });
     return false;

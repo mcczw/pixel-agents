@@ -78,6 +78,7 @@ import {
   writeCloudAgentsApiKey,
 } from '../../server/src/providers/cloudAgents/keyStore.js';
 import { cloudAgentsPoller } from '../../server/src/providers/cloudAgents/poller.js';
+import { onCloudAgentsStatusChange } from '../../server/src/providers/cloudAgents/status.js';
 import type { ConsentEffects } from '../../server/src/providers/hook/consentExecutor.js';
 import { applyConsentChoice } from '../../server/src/providers/hook/consentExecutor.js';
 import {
@@ -404,6 +405,19 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
       }),
     );
     bindCloudAgentsPoll(this.cloudAgentsPoll);
+    this.context.subscriptions.push({
+      dispose: onCloudAgentsStatusChange(() => {
+        this.sendOrBuffer({
+          ...settingsSnapshot(this.adapter, {
+            extensionVersion:
+              (this.context.extension.packageJSON as { version?: string }).version ?? '',
+          }),
+        });
+      }),
+    });
+    // The first round is otherwise a full interval away, and Settings would
+    // keep saying the key is still loading until then.
+    void pollCloudAgentsNow();
 
     this.initServer();
   }

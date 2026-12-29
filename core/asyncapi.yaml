@@ -1091,7 +1091,7 @@ components:
     CloudAgentsStatus:
       description: The Cloud agents source, as Settings reports it.
       type: string
-      enum: [noKey, connected, offline, badKey, noAccess]
+      enum: [loading, noKey, connected, offline, badKey, noAccess]
 
     AgentLabelSetting:
       description: |

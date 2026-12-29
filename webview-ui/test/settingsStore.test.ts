@@ -50,6 +50,23 @@ test('the defaults before any snapshot', () => {
   assert.equal(s.showAreas, false);
   assert.equal(s.showHostDirectories, false);
   assert.equal(s.uploadDirectory, null);
+  assert.equal(s.cloudAgentsSettingsReady, false);
+  assert.equal(s.cloudAgentsStatus, 'loading');
+});
+
+test('settingsLoaded marks the cloud agents key as read, and a missing field leaves it unread', () => {
+  handleSettingsMessage({ type: 'settingsLoaded', soundEnabled: true });
+  assert.equal(officeSettings().cloudAgentsSettingsReady, false);
+  assert.equal(officeSettings().cloudAgentsStatus, 'loading');
+
+  handleSettingsMessage({
+    type: 'settingsLoaded',
+    cloudAgentsKeySet: true,
+    cloudAgentsStatus: 'loading',
+  });
+  assert.equal(officeSettings().cloudAgentsSettingsReady, true);
+  assert.equal(officeSettings().cloudAgentsKeySet, true);
+  assert.equal(officeSettings().cloudAgentsStatus, 'loading');
 });
 
 test('settingsLoaded is read for these settings and left to the rest of the office', () => {

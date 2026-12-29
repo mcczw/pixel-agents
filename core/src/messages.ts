@@ -601,7 +601,8 @@ export interface DiscordInvite {
   joined: boolean;
 }
 
-export type CloudAgentsStatus = 'noKey' | 'connected' | 'offline' | 'badKey' | 'noAccess';
+export type CloudAgentsStatus =
+  'loading' | 'noKey' | 'connected' | 'offline' | 'badKey' | 'noAccess';
 
 export interface SoundUpdated {
   type: 'soundUpdated';
