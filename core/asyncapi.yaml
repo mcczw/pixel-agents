@@ -221,6 +221,7 @@ components:
         - $ref: '#/components/schemas/SetPermissionMode'
         - $ref: '#/components/schemas/SetShowHostDirectories'
         - $ref: '#/components/schemas/SetUploadDirectory'
+        - $ref: '#/components/schemas/SetCloudAgentsApiKey'
         - $ref: '#/components/schemas/ReplayIntro'
         - $ref: '#/components/schemas/IntroToolsResponse'
         - $ref: '#/components/schemas/SaveDirectory'
@@ -417,11 +418,21 @@ components:
             Only meaningful when status is "waiting". True when the agent went
             idle waiting on the user (drives the "Waiting for input" label);
             absent/false means the agent finished its turn ("Done").
+        outcome:
+          $ref: '#/components/schemas/TurnOutcome'
 
     AgentActivityStatus:
       description: Activity state of an agent.
       type: string
       enum: [active, waiting]
+
+    TurnOutcome:
+      description: >-
+        How a finished turn ended, when the source knows more than Done.
+        `failed` is a failed or expired run; `cancelled` is Done marked
+        Cancelled. Never used to mean the agent is waiting for the user.
+      type: string
+      enum: [failed, cancelled]
 
     AgentToolStart:
       description: Agent began executing a tool.
@@ -1069,6 +1080,18 @@ components:
             Where files sent to a terminal are saved on the host, as an absolute
             path: the user's choice, else the server's own uploads folder.
             Sent by hosts with a terminal (standalone).
+        cloudAgentsKeySet:
+          type: boolean
+          description: >-
+            Whether a Cloud agents API key is stored. The key itself is never
+            sent to the office.
+        cloudAgentsStatus:
+          $ref: '#/components/schemas/CloudAgentsStatus'
+
+    CloudAgentsStatus:
+      description: The Cloud agents source, as Settings reports it.
+      type: string
+      enum: [noKey, connected, offline, badKey, noAccess]
 
     AgentLabelSetting:
       description: |
@@ -3263,6 +3286,21 @@ components:
         type:
           const: setUploadDirectory
         path:
+          type: string
+
+    SetCloudAgentsApiKey:
+      description: >-
+        Persist the Cloud agents API key from Settings. Empty clears it. The
+        key is never written to the office layout or project files, never
+        logged, and never sent back: `settingsLoaded` reports only
+        `cloudAgentsKeySet`. Privileged.
+      type: object
+      additionalProperties: false
+      required: [type, key]
+      properties:
+        type:
+          const: setCloudAgentsApiKey
+        key:
           type: string
 
     IntroToolsResponse:

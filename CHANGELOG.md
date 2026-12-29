@@ -4,6 +4,7 @@
 
 ### Features
 
+- **Cloud agents in the office** — Settings → Cloud agents takes a Cursor API key (the field is masked). The office then lists your cloud agents, including Project coordinators and the agents they started, grouped by Project. Working, Done, Failed and Cancelled come from the latest run. The office never guesses that a cloud agent is waiting for you. A click opens that agent's page on cursor.com.
 - **An approvals desk** — Agents that need your approval or an answer walk over to a new Approvals room and line up in front of your own character, first come first in line. Answer one and it goes back to its desk while the rest move up. The room is in the default office. An office you already have is left as it is: to add the room, paint an Area named `Approvals` in **Layout**, put a desk in it with a chair behind, and leave floor in front for the line.
 - **You, in the office** — Your character sits at the approvals desk, wearing the new crown. Rename and restyle it in **Characters**, like any other; the crown is in the wardrobe for everyone.
 - **The Lounge is for finished agents** — When a turn ends, the agent goes to sit in the Area named `Lounge`, and walks back to its own desk when the next one starts. Offices without a Lounge keep the old wandering.

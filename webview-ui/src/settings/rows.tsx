@@ -280,6 +280,7 @@ export function TextFieldRow({
   actionDisabled = false,
   placeholder,
   below,
+  secret = false,
 }: {
   name: string;
   description: ReactNode;
@@ -292,13 +293,16 @@ export function TextFieldRow({
   actionDisabled?: boolean;
   placeholder?: string;
   below?: ReactNode;
+  /** Mask the field (an API key). */
+  secret?: boolean;
 }) {
   const id = useId();
   const field = (
     <div className="flex items-center gap-4">
       <input
         id={`${id}-field`}
-        type="text"
+        type={secret ? 'password' : 'text'}
+        autoComplete={secret ? 'off' : undefined}
         value={value}
         placeholder={placeholder}
         aria-describedby={`${id}-description`}

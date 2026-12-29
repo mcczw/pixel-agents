@@ -41,6 +41,10 @@ export type AgentEvent =
        *  its response (Stop). Drives the "Waiting for input" vs "Done" label.
        *  Absent/false = the agent finished its turn (Done). */
       awaitingInput?: boolean;
+      /** How the turn ended, when the source knows more than Done. `failed`
+       *  is a failed or expired run; `cancelled` is Done marked Cancelled.
+       *  Never used to mean the agent is waiting for the user. */
+      outcome?: 'failed' | 'cancelled';
     }
   | {
       kind: 'subagentStart';
@@ -105,6 +109,8 @@ export interface SessionWhereabouts {
    *  (a Grok Build chat stored as `unrooted-<id>`). The session title, or
    *  `No folder` when it has none. */
   label?: string;
+  /** The session's own name, when it has one (a cloud agent's name). */
+  nickname?: string;
 }
 
 // ── Account usage (plan rate limits) ──────────────────────────

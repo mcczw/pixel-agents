@@ -73,6 +73,10 @@ export function agentLabelFactsOf(ch: Character, input: AgentLabelFactsInput): A
     // fades in seconds, and a resting label kept up for Waiting for input
     // then read "Idle". A finished turn (Stop) falls through to the idle text.
     activity = AGENT_ACTIVITY_TEXT.waitingForInput;
+  } else if (!isSub && ch.turnOutcome === 'failed') {
+    activity = AGENT_ACTIVITY_TEXT.failed;
+  } else if (!isSub && ch.turnOutcome === 'cancelled') {
+    activity = AGENT_ACTIVITY_TEXT.cancelled;
   } else if (isSub) {
     if (subHasPermission) {
       activity = AGENT_ACTIVITY_TEXT.needsApproval;
@@ -92,7 +96,8 @@ export function agentLabelFactsOf(ch: Character, input: AgentLabelFactsInput): A
   const hasPermission = subHasPermission || !!tools?.some((t) => t.permissionWait && !t.done);
   const hasActiveTools = tools?.some((t) => !t.done);
   let dot: AgentLabelFacts['dot'] = null;
-  if (hasPermission || hasWaitingBubble || waitsForInput(ch)) dot = 'attention';
+  if (hasPermission || hasWaitingBubble || waitsForInput(ch) || ch.turnOutcome === 'failed')
+    dot = 'attention';
   else if (ch.isActive && hasActiveTools) dot = 'active';
 
   // The glossary's status. Waiting for input lasts until the next turn (the
@@ -120,6 +125,6 @@ export function agentLabelFactsOf(ch: Character, input: AgentLabelFactsInput): A
       !isSub && ch.contextReported === true
         ? { tokens: ch.contextTokens, maxTokens: ch.maxContextTokens }
         : null,
-    checkmarkShowing: hasWaitingBubble && !ch.waitingAwaitingInput,
+    checkmarkShowing: hasWaitingBubble && !ch.waitingAwaitingInput && ch.turnOutcome !== 'failed',
   };
 }

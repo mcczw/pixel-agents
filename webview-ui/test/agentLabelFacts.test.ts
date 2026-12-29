@@ -87,6 +87,27 @@ describe('agentLabelFactsOf: status and activity', () => {
     expect(facts.activity).toBe(AGENT_ACTIVITY_TEXT.waitingForInput);
   });
 
+  it('a failed turn says Failed, with the attention dot and no checkmark', () => {
+    const facts = agentLabelFactsOf(
+      agent(1, { isActive: false, bubbleType: 'waiting', turnOutcome: 'failed' }),
+      input(),
+    );
+    expect(facts.status).toBe('done');
+    expect(facts.activity).toBe(AGENT_ACTIVITY_TEXT.failed);
+    expect(facts.dot).toBe('attention');
+    expect(facts.checkmarkShowing).toBe(false);
+  });
+
+  it('a cancelled turn says Cancelled under the checkmark', () => {
+    const facts = agentLabelFactsOf(
+      agent(1, { isActive: false, bubbleType: 'waiting', turnOutcome: 'cancelled' }),
+      input(),
+    );
+    expect(facts.status).toBe('done');
+    expect(facts.activity).toBe(AGENT_ACTIVITY_TEXT.cancelled);
+    expect(facts.checkmarkShowing).toBe(true);
+  });
+
   it('a finished turn is done: idle text under the checkmark', () => {
     const facts = agentLabelFactsOf(
       agent(1, { isActive: false, bubbleType: 'waiting', waitingAwaitingInput: false }),

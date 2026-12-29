@@ -301,6 +301,8 @@ export const AGENT_ACTIVITY_TEXT = {
   needsApproval: 'Needs approval',
   waitingForInput: 'Waiting for input',
   idle: 'Idle',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
 } as const;
 
 // ── Greeter + Intro bubble ──────────────────────────────────

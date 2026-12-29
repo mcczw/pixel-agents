@@ -716,9 +716,14 @@ export function useExtensionMessages(
         });
         os.setAgentActive(id, status === 'active');
         if (status === 'waiting') {
-          os.showWaitingBubble(id, msg.awaitingInput === true);
+          const outcome =
+            msg.outcome === 'failed' || msg.outcome === 'cancelled' ? msg.outcome : undefined;
+          os.showWaitingBubble(id, msg.awaitingInput === true, outcome);
           // Two moments, one status: the fact it arrives with tells them apart.
-          playChime(msg.awaitingInput === true ? 'waitingForInput' : 'turnDone');
+          // A failed run is not a finished turn to chime for.
+          if (outcome !== 'failed') {
+            playChime(msg.awaitingInput === true ? 'waitingForInput' : 'turnDone');
+          }
         }
       } else if (msg.type === 'agentToolPermission') {
         const id = msg.id as number;

@@ -8,7 +8,8 @@ import type { AgentVisit } from './visits.js';
 export type AgentTurnStatus = 'active' | 'done' | 'waiting for input';
 
 /** A turn report, as the runtime's signals give it (hooks and transcript heuristics alike). */
-export type AgentStatusReport = { active: true } | { active: false; awaitingInput: boolean };
+export type AgentStatusReport =
+  { active: true } | { active: false; awaitingInput: boolean; outcome?: 'failed' | 'cancelled' };
 
 export interface AgentState {
   id: number;
@@ -47,6 +48,9 @@ export interface AgentState {
    *  mid-turn, unlike the 'waiting for input' an unreported agent starts with.
    *  Kept by AgentStateStore.setAgentStatus beside `turnStatus`. */
   awaitingAnswer?: boolean;
+  /** How the last finished turn ended, when the source said more than Done
+   *  (`failed` or `cancelled`). Cleared when the next turn starts. */
+  turnOutcome?: 'failed' | 'cancelled';
   permissionSent: boolean;
   /** The hook call running when the permission was asked for: its end ends the wait. */
   permissionToolId?: string;

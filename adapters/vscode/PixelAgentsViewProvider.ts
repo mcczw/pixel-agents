@@ -71,6 +71,13 @@ import { officeLaunchChoice } from '../../server/src/officeLaunch.js';
 import { getPaletteCount } from '../../server/src/paletteAssigner.js';
 import { isInsideFolder, PathSet } from '../../server/src/pathKey.js';
 import { handlePcShellMessage } from '../../server/src/pcShells.js';
+import {
+  bindCloudAgentsPoll,
+  pollCloudAgentsNow,
+  setCloudAgentsKeyAccess,
+  writeCloudAgentsApiKey,
+} from '../../server/src/providers/cloudAgents/keyStore.js';
+import { cloudAgentsPoller } from '../../server/src/providers/cloudAgents/poller.js';
 import type { ConsentEffects } from '../../server/src/providers/hook/consentExecutor.js';
 import { applyConsentChoice } from '../../server/src/providers/hook/consentExecutor.js';
 import {
@@ -107,6 +114,7 @@ import {
 import {
   CONFIG_KEY_AUTO_SHOW_PANEL,
   CONFIG_KEY_AUTO_SPAWN_AGENT,
+  CONFIG_KEY_CLOUD_AGENTS_API_KEY,
   LAYOUT_REVISION_KEY,
 } from './constants.js';
 import { showEditorChat } from './editorChat.js';
@@ -190,6 +198,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
 
   // Shared agent lifecycle core (timer Maps, scanners, hook handler, dismissal tracker)
   private runtime: AgentRuntime;
+  private cloudAgentsPoll: { pollNow(): Promise<void> } | undefined;
 
   // Global session scanning dismissal tracking
   private globalDismissedFiles = new Set<string>();
@@ -233,6 +242,28 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
   ) {
     this.adapter = adapter;
     this.store.setAdapter(this.adapter);
+    setCloudAgentsKeyAccess(
+      () =>
+        vscode.workspace.getConfiguration('pixel-agents').get<string>('cloudAgentsApiKey', '') ??
+        '',
+      (key) =>
+        vscode.workspace
+          .getConfiguration('pixel-agents')
+          .update('cloudAgentsApiKey', key, vscode.ConfigurationTarget.Global),
+    );
+    this.context.subscriptions.push(
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (!event.affectsConfiguration(CONFIG_KEY_CLOUD_AGENTS_API_KEY)) return;
+        void pollCloudAgentsNow().then(() => {
+          this.sendOrBuffer({
+            ...settingsSnapshot(this.adapter, {
+              extensionVersion:
+                (this.context.extension.packageJSON as { version?: string }).version ?? '',
+            }),
+          });
+        });
+      }),
+    );
     // Before any agent is added: this window holds its agents' Worktrees.
     this.worktrees = new VscodeWorktrees(this.store, (m) => this.sendOrBuffer(m));
     // Through the store: the panel hears it there, and so do the embedded
@@ -366,6 +397,13 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         (vscode.workspace.workspaceFolders ?? []).some((f) => isInsideFolder(f.uri.fsPath, cwd)),
     });
     for (const poller of localTranscriptPollers()) this.runtime.addPollingProvider(poller);
+    this.cloudAgentsPoll = this.runtime.addPollingProvider(
+      cloudAgentsPoller({
+        isDismissed: (sessionId) => this.runtime.dismissalTracker.isCloudDismissed(sessionId),
+        clearDismissal: (sessionId) => this.runtime.dismissalTracker.clearCloudDismissal(sessionId),
+      }),
+    );
+    bindCloudAgentsPoll(this.cloudAgentsPoll);
 
     this.initServer();
   }
@@ -388,7 +426,7 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
     if (agent.terminalRef && !agent.isExternal) {
       agent.terminalRef.dispose();
     } else {
-      this.runtime.dismissalTracker.dismiss(agent.jsonlFile);
+      this.runtime.dismissAgent(agent);
       this.runtime.removeAgent(id);
     }
   }
@@ -895,6 +933,15 @@ export class PixelAgentsViewProvider implements vscode.WebviewViewProvider {
         writeAreaMappings('vscode', mappings);
         // Mappings an agent's edit wrote, changed by hand: its undo no longer applies.
         this.mcp.layoutSaved();
+      } else if (message.type === 'setCloudAgentsApiKey') {
+        if (typeof message.key === 'string') await writeCloudAgentsApiKey(message.key);
+        await pollCloudAgentsNow();
+        this.sendOrBuffer({
+          ...settingsSnapshot(this.adapter, {
+            extensionVersion:
+              (this.context.extension.packageJSON as { version?: string }).version ?? '',
+          }),
+        });
       } else if (message.type === 'setWatchAllSessions') {
         const enabled = message.enabled as boolean;
         this.adapter.setSetting(KEY_WATCH_ALL_SESSIONS, enabled);

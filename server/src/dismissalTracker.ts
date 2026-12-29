@@ -1,5 +1,6 @@
 import { DISMISSED_COOLDOWN_MS } from './constants.js';
 import { toPathKey } from './pathKey.js';
+import { cloudDismissKey } from './providers/cloudAgents/ids.js';
 
 /**
  * Tracks file dismissal state for JSONL session files.
@@ -32,7 +33,21 @@ export class DismissalTracker {
 
   /** Dismiss a file temporarily. Accepts an optional timestamp for testing. */
   dismiss(path: string, timestamp = Date.now()): void {
+    if (!path) return;
     this.dismissed.set(toPathKey(path), timestamp);
+  }
+
+  /** Dismiss a cloud agent by id. Stays away until `clearDismissal` (new work). */
+  dismissCloud(sessionId: string): void {
+    this.dismissed.set(cloudDismissKey(sessionId), Date.now());
+  }
+
+  isCloudDismissed(sessionId: string): boolean {
+    return this.dismissed.has(cloudDismissKey(sessionId));
+  }
+
+  clearCloudDismissal(sessionId: string): void {
+    this.dismissed.delete(cloudDismissKey(sessionId));
   }
 
   /** Explicitly clear a temporary dismissal (e.g. on --resume). */
