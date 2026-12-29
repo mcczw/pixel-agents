@@ -4,6 +4,7 @@
 
 ### Features
 
+- **Industrial floor patterns** — The layout editor's floor picker adds polished concrete, dark sealed concrete, and a fine metal tile grid after the existing patterns, so saved layouts keep the floors they already use.
 - **Grok Build Agents Window** — Chats in the Agents Window are shown as characters from their session files under `~/.grok/agent-host-daemon/`, grouped by project. Cursor hooks, `cursor-agent`, the `grok` CLI and Claude Code keep working. **+** launches the tool chosen in the Intro: Cursor opens that Directory in the Agents Window.
 
 ### Fixes

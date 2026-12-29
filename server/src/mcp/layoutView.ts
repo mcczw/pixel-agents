@@ -39,8 +39,8 @@ export const FURNITURE_CATEGORY_IDS = FURNITURE_CATEGORIES.map((c) => c.id) as [
   ...FurnitureCategory[],
 ];
 
-/** The highest floor pattern a tile can hold (TileType FLOOR_1..FLOOR_9). */
-export const MAX_FLOOR_PATTERN = TileType.FLOOR_9;
+/** The highest floor pattern a tile can hold (TileType FLOOR_1..FLOOR_12). */
+export const MAX_FLOOR_PATTERN = TileType.FLOOR_12;
 
 /** How many floor patterns edit_layout and list_catalog offer: the loaded ones, at most MAX_FLOOR_PATTERN. */
 export function floorPatternCount(loaded: number): number {

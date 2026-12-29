@@ -29,8 +29,8 @@ export function setFloorSprites(sprites: SpriteData[]): void {
   clearColorizeCache();
 }
 
-/** Get the raw (grayscale) floor sprite for a pattern index (1-7 -> array index 0-6).
- *  Falls back to the default solid gray tile when floors.png is not loaded. */
+/** Get the raw (grayscale) floor sprite for a pattern index (1..N → array index 0..N-1).
+ *  Falls back to the default solid gray tile when the floor PNGs are not loaded. */
 function getFloorSprite(patternIndex: number): SpriteData | null {
   const idx = patternIndex - 1;
   if (idx < 0) return null;

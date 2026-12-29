@@ -9,6 +9,9 @@ import {
   enterEditMode,
   eraseTile,
   exitEditMode,
+  paintTile,
+  selectFloorPattern,
+  selectFloorTool,
   type TestHooksWindow,
   TILE,
 } from '../../helpers/editor';
@@ -234,6 +237,37 @@ test.describe('Standalone / UI', () => {
         .toContainEqual({ label: uniqueLabel, color: '#4287f5' });
     } finally {
       fs.rmSync(tmpFile, { force: true });
+    }
+  });
+
+  test('the floor picker offers the three industrial patterns after the existing ones @area:standalone', async ({
+    page,
+    standalone,
+  }) => {
+    await standalone.drainMessages();
+    const frame = page.mainFrame();
+    await enterEditMode(frame);
+    await selectFloorTool(frame);
+
+    for (let n = 1; n <= 12; n++) {
+      await expect(page.locator(`[title="Floor ${n}"]`)).toBeVisible();
+    }
+    await expect(page.locator('[title="Floor 13"]')).toHaveCount(0);
+
+    const readTiles = () =>
+      page.evaluate(() => (window as TestHooksWindow).__pixelAgentsTestHooks?.getTiles?.());
+    await expect.poll(async () => (await readTiles())?.tiles.length ?? 0).toBeGreaterThan(0);
+    const grid = await readTiles();
+    if (!grid) throw new Error('no tiles');
+    const index = grid.tiles.findIndex((t) => t !== TILE.VOID && t !== TILE.WALL);
+    expect(index).toBeGreaterThanOrEqual(0);
+    const col = index % grid.cols;
+    const row = Math.floor(index / grid.cols);
+
+    for (const pattern of [10, 11, 12]) {
+      await selectFloorPattern(frame, pattern);
+      await paintTile(frame, col, row);
+      await expect.poll(async () => (await readTiles())?.tiles[index]).toBe(pattern);
     }
   });
 
