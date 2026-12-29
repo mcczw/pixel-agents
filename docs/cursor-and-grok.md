@@ -60,8 +60,11 @@ Characters are grouped by project: the git checkout a session runs in, so a work
 ## Click to focus
 
 - **`cursor-agent` and `grok` in a terminal of this window:** clicking the character focuses that terminal. The hook script reports its own parent processes, and the extension matches one of them to the shell of one of its terminals. This works even though `cursor-agent` hides its working directory on Linux.
-- **Cursor chats:** shown, but there's nothing to focus. Cursor doesn't expose its chat panels to extensions.
-- **Agents in an outside terminal (iTerm, tmux and so on):** shown when their folder belongs to the window, without a terminal to focus.
+- **Agents Window chats:** clicking the character opens the chat in the Agents Window, through Cursor's own `cursor://` link for a session id. The browser office does the same when it is open on the computer the chats run on. The link shows the chat and nothing more.
+- **Cursor editor chats:** clicking the character shows the chat when it belongs to this editor window and Cursor can find it by its id. Cursor documents no way to do this, so it may stop working with an update.
+- **Anything else** (iTerm, tmux, a chat of another editor window): the character is selected, and a note at the foot of the office names the session and says why it can't be opened.
+
+A click never approves, answers or sends anything.
 
 Terminal matching uses `/proc` on Linux and `ps` on macOS. On Windows the hook asks PowerShell for the process table once per session, only when it runs inside an editor terminal, and caches the answer under `%TEMP%\pixel-agents-ancestry` ([Windows notes](../README.md#windows-notes)).
 

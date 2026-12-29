@@ -183,7 +183,9 @@ Only devices on your tailnet can reach it.
 
 ### Layout
 
-Click **Layout** to edit the office: paint floors, walls and carpets, place and recolour furniture, add pets you can click on, and paint named **Areas** that a Directory's agents prefer to sit in. Layouts can be exported and imported as JSON. The default office comes with two Areas, Studio and Lounge.
+Click **Layout** to edit the office: paint floors, walls and carpets, place and recolour furniture, add pets you can click on, and paint named **Areas** that a Directory's agents prefer to sit in. Layouts can be exported and imported as JSON. The default office comes with three Areas: Approvals, Studio and Lounge.
+
+Two Area names have a job. Agents that need your approval or an answer line up at the desk in **Approvals**, in front of your own character, and agents whose turn is over rest in the **Lounge**. To add either to an office you already have, paint an Area with that name. Approvals also needs a desk with a chair behind it and free floor in front.
 
 ### Office assets
 
