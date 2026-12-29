@@ -53,3 +53,15 @@ export const AUTO_ON_SIDE_DEPTH = 2;
 export const VISIT_LINGER_MS = 20_000;
 /** How far from a piece of furniture a visit may stand when nothing beside it is free. */
 export const VISIT_SPOT_MAX_DISTANCE = 3;
+
+/** The Area whose desk the user's own character sits at (approvals.ts), any case. */
+export const APPROVALS_AREA_LABEL = 'Approvals';
+/** The Area finished agents go to, any case. */
+export const LOUNGE_AREA_LABEL = 'Lounge';
+/** The most places a line in front of the approvals desk has; agents past it wait at
+ *  their own desks until one frees up. */
+export const APPROVALS_LINE_MAX = 12;
+/** Tiles from one place to the next in a line that has the room (characters are two tall). */
+export const APPROVALS_LINE_SPACING = 2;
+/** Places a spaced-out line needs before it is preferred to one with a place on every tile. */
+export const APPROVALS_LINE_ROOMY_MIN = 3;

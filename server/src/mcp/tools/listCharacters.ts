@@ -15,6 +15,7 @@ function describeCharacter(c: OfficeCharacter): Record<string, unknown> {
     eye_rows: c.eyeRows,
     parts: c.parts,
     colors: c.colors,
+    ...(c.palette === null ? { users_own: true } : {}),
     ...(c.editedPieces.length ? { edited_pieces: c.editedPieces } : {}),
     directories: c.directories,
     agents: c.agents,
@@ -30,7 +31,9 @@ export const listCharacters = defineTool({
     'exact `value`, plus the named colour or colorway it is, and its hex — `approximate` when that is ' +
     'only the tone it shows), the pixel-edited pieces, the Directories using it as a default ' +
     "character, and the agents wearing it now. Unset colours are the art's own (or a default: see " +
-    "list_wardrobe's rules). `preview`: characters to picture (an id, exact name or palette index " +
+    "list_wardrobe's rules). The one marked `users_own` is the user themselves, sitting at the " +
+    'approvals desk: restyle it only when they ask; it has no palette and no agent wears it. ' +
+    '`preview`: characters to picture (an id, exact name or palette index ' +
     'each), returned as PNG images after the JSON, in `previews` order: each one standing facing ' +
     `down, up and right, every sprite pixel a block (at most ${CHARACTER_PREVIEW_LIMIT} a call): ` +
     'the quick way to see a character while you build it.',
@@ -48,6 +51,7 @@ export const listCharacters = defineTool({
     if (pictured && !pictured.ok) return refuse(pictured.reason);
     const { characters, externalSprites } = office.characters.listCharacters();
     const notes: string[] = [];
+    const palettes = characters.filter((c) => c.palette !== null).length;
     if (pictured && pictured.asked > pictured.previews.length) {
       notes.push(
         `Pictured ${pictured.previews.length} of the ${pictured.asked} characters asked for ` +
@@ -56,7 +60,7 @@ export const listCharacters = defineTool({
     }
     if (externalSprites > 0) {
       notes.push(
-        `Palettes ${characters.length}-${characters.length + externalSprites - 1} are character ` +
+        `Palettes ${palettes}-${palettes + externalSprites - 1} are character ` +
           'sprites from external asset folders: they can be launched as, not listed or pictured.',
       );
     }

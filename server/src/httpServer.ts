@@ -23,6 +23,7 @@ import {
 import { applyReportedContext } from './contextUsage.js';
 import { registerExternalAssetRoutes } from './externalAssetRoutes.js';
 import type { ExternalAssets } from './externalAssets.js';
+import { openLinkOnHost } from './focusSession.js';
 import type { OfficeMcpFeature } from './mcp/composeOfficeMcp.js';
 import type { PcShellRegistry, PcShellView } from './pcShells.js';
 import { hookProviderById } from './providers/index.js';
@@ -38,6 +39,7 @@ import {
 import {
   bearerTokenValid,
   isAllowedWebSocketOrigin,
+  isLoopbackHost,
   privilegedHostnames,
   redactTokenQuery,
   standaloneHandshakeVerdict,
@@ -86,6 +88,8 @@ export interface HttpServerOptions {
    *  messages, its part of the handshake and launches; each socket's
    *  editing-lock report is dropped when it closes. */
   officeMcp?: OfficeMcpFeature;
+  /** How standalone opens a session's link on this computer (openLinkOnHost; tests stub it). */
+  openLink?: (url: string) => Promise<boolean>;
 }
 
 /** Result of createHttpServer(). */
@@ -357,6 +361,8 @@ function registerWebSocketRoute(
           pcShellControl: options.pcShellControl,
           officeMcp: options.officeMcp,
           client: socket,
+          openLink: options.embedded ? undefined : (options.openLink ?? openLinkOnHost),
+          onHost: isLoopbackHost(request.headers.host),
         });
       } catch {
         // Malformed JSON, ignore

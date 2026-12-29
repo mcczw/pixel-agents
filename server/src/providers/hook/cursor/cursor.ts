@@ -13,6 +13,7 @@
  */
 
 import type { AgentEvent, HookProvider } from '../../../../../core/src/provider.js';
+import { cursorPlace } from '../../localTranscripts/sessionPlace.js';
 import { nativeHookPath } from '../shared/hookPaths.js';
 import { hookProcessOf } from '../shared/hookPayload.js';
 import {
@@ -123,6 +124,7 @@ export const cursorProvider: HookProvider = {
   normalizeHookEvent,
   hookScriptName: CURSOR_HOOK_SCRIPT_NAME,
   hooksOnly: true,
+  sessionPlace: (sessionId) => cursorPlace(sessionId),
   terminalDisplayName: 'Cursor CLI',
 
   installHooks: async () => installerInstallHooks(),

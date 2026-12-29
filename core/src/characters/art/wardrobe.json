@@ -737,6 +737,21 @@
             "#7e7e7e": "#ff8b31"
           }
         }
+      },
+      {
+        "id": "crown",
+        "label": "Crown",
+        "neutral": true,
+        "swaps": {
+          "Original": {
+            "#1f1f1f": "#5c2c06",
+            "#646464": "#c9731a",
+            "#7e7e7e": "#f2a51c",
+            "#969696": "#ffd34d",
+            "#c4c4c4": "#d8232a",
+            "#dedede": "#ff7a6e"
+          }
+        }
       }
     ],
     "necklace": [
@@ -6519,6 +6534,127 @@
           }
         ],
         "plain_cap": [
+          {
+            "h": 357,
+            "s": 73,
+            "b": -11,
+            "c": -39,
+            "colorize": true
+          },
+          {
+            "h": 8,
+            "s": 56,
+            "b": 10,
+            "c": -5,
+            "colorize": true
+          },
+          {
+            "h": 29,
+            "s": 23,
+            "b": 42,
+            "c": 25,
+            "colorize": true
+          },
+          {
+            "h": 22,
+            "s": 80,
+            "b": 2,
+            "c": -19,
+            "colorize": true
+          },
+          {
+            "h": 34,
+            "s": 98,
+            "b": 2,
+            "c": -27,
+            "colorize": true
+          },
+          {
+            "h": 85,
+            "s": 69,
+            "b": 4,
+            "c": 1,
+            "colorize": true
+          },
+          {
+            "h": 130,
+            "s": 69,
+            "b": 3,
+            "c": -1,
+            "colorize": true
+          },
+          {
+            "h": 137,
+            "s": 29,
+            "b": -41,
+            "c": -28,
+            "colorize": true
+          },
+          {
+            "h": 172,
+            "s": 69,
+            "b": 4,
+            "c": 1,
+            "colorize": true
+          },
+          {
+            "h": 207,
+            "s": 78,
+            "b": -39,
+            "c": -44,
+            "colorize": true
+          },
+          {
+            "h": 206,
+            "s": 77,
+            "b": 6,
+            "c": -6,
+            "colorize": true
+          },
+          {
+            "h": 227,
+            "s": 28,
+            "b": -36,
+            "c": -47,
+            "colorize": true
+          },
+          {
+            "h": 240,
+            "s": 69,
+            "b": 3,
+            "c": -1,
+            "colorize": true
+          },
+          {
+            "h": 275,
+            "s": 69,
+            "b": 4,
+            "c": 1,
+            "colorize": true
+          },
+          {
+            "h": 325,
+            "s": 69,
+            "b": 4,
+            "c": 1,
+            "colorize": true
+          },
+          {
+            "h": 347,
+            "s": 0,
+            "b": 93,
+            "c": 94,
+            "colorize": true
+          },
+          {
+            "h": 347,
+            "s": 0,
+            "b": -70,
+            "c": -79,
+            "colorize": true
+          }
+        ],
+        "crown": [
           {
             "h": 357,
             "s": 73,

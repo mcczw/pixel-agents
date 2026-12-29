@@ -14,6 +14,7 @@ import type { CharacterRenderer } from '../../../core/src/characters/renderer.js
 import { repeatHueTurn, withRepeatClothes } from '../../../core/src/characters/repeatClothes.js';
 import { SHEET_W } from '../../../core/src/characters/sheet.js';
 import { canBlink } from '../../../core/src/characters/slots.js';
+import { userCharacterOf } from '../../../core/src/userCharacter.js';
 import { CAST_OFFICE_SYNC_MS } from '../constants.js';
 import { adjustSprite } from '../office/colorize.js';
 import { setCharacterTemplates } from '../office/sprites/spriteData.js';
@@ -87,11 +88,12 @@ function blinkSprites(
 function sync(): void {
   timer = null;
   if (!source) return;
-  const { renderer, profiles } = source.getState();
+  const { renderer, profiles, roster } = source.getState();
   if (!renderer || !profiles.length) return;
   const sprites = profiles.map((p) => officeSpritesOf(renderer.sheet(p)));
   // The repeats are drawn from this same cast, so they never fall out of step.
-  setCharacterTemplates([...sprites, ...external], (palette, repeat, blink) => {
+  const user = userCharacterOf(roster);
+  const variants = (palette: number, repeat: number, blink: boolean) => {
     const profile = profiles[palette];
     if (profile) {
       const worn = repeat ? withRepeatClothes(profile, repeat) : profile;
@@ -100,6 +102,10 @@ function sync(): void {
     // External char_N.png sprites have no eyes to shut.
     const sprite = blink ? null : external[palette - profiles.length];
     return sprite ? hueTurned(sprite, repeat) : null;
+  };
+  setCharacterTemplates([...sprites, ...external], variants, {
+    open: officeSpritesOf(renderer.sheet(user)),
+    shut: blinkSprites(renderer, user, user),
   });
   synced = true;
 }
@@ -116,12 +122,12 @@ function schedule(delay: number): void {
  */
 export function startOfficeSync(cast: CastSource): () => void {
   source = cast;
-  let { renderer, profiles } = cast.getState();
+  let { renderer, roster } = cast.getState();
   sync();
   const unsubscribe = cast.subscribe(() => {
     const state = cast.getState();
-    if (state.renderer === renderer && state.profiles === profiles) return;
-    ({ renderer, profiles } = state);
+    if (state.renderer === renderer && state.roster === roster) return;
+    ({ renderer, roster } = state);
     schedule(synced ? CAST_OFFICE_SYNC_MS : 0);
   });
   return () => {

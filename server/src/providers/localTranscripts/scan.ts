@@ -12,6 +12,7 @@ import * as path from 'path';
 
 import { EXTERNAL_ACTIVE_THRESHOLD_MS, NO_FOLDER_LABEL } from '../../constants.js';
 import { activityWithinDay } from '../../sessionActivity.js';
+import { isSessionId } from '../../sessionId.js';
 import { execConfigWorkspace } from './execConfig.js';
 import { isAgentHostProjectPath } from './hostPath.js';
 import type { TranscriptRoot, TranscriptSurface } from './roots.js';
@@ -28,8 +29,6 @@ export interface LocalTranscriptSession {
   /** A non-empty WAL is newer than the JSONL, or the JSONL is not written yet. */
   inFlight: boolean;
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function readJson(file: string): Record<string, unknown> | null {
   try {
@@ -167,7 +166,7 @@ function scanAgentHost(
   const seen = new Set<string>();
 
   for (const sessionId of listDirs(sessionsDir)) {
-    if (!UUID.test(sessionId)) continue;
+    if (!isSessionId(sessionId)) continue;
     const sessionDir = path.join(sessionsDir, sessionId);
     const metaPath = path.join(sessionDir, 'meta.json');
     const meta = readJson(metaPath);
@@ -202,7 +201,7 @@ function scanAgentHost(
     const transcripts = path.join(projectsDir, slug, 'agent-transcripts');
     for (const name of [...listDirs(transcripts), ...listFiles(transcripts)]) {
       const sessionId = name.endsWith('.jsonl') ? name.slice(0, -'.jsonl'.length) : name;
-      if (!UUID.test(sessionId) || seen.has(sessionId)) continue;
+      if (!isSessionId(sessionId) || seen.has(sessionId)) continue;
       const file = transcriptCandidates(path.join(projectsDir, slug), sessionId).find((candidate) =>
         fs.existsSync(candidate),
       );
@@ -239,7 +238,7 @@ function scanCursorProjects(
     const transcripts = path.join(root, slug, 'agent-transcripts');
     for (const name of [...listDirs(transcripts), ...listFiles(transcripts)]) {
       const sessionId = name.endsWith('.jsonl') ? name.slice(0, -'.jsonl'.length) : name;
-      if (!UUID.test(sessionId)) continue;
+      if (!isSessionId(sessionId)) continue;
       const file = transcriptCandidates(path.join(root, slug), sessionId).find((candidate) =>
         fs.existsSync(candidate),
       );
@@ -288,7 +287,7 @@ function scanLegacyGrokSessions(
       // Encoded folder name is the fallback.
     }
     for (const sessionId of listDirs(groupDir)) {
-      if (!UUID.test(sessionId)) continue;
+      if (!isSessionId(sessionId)) continue;
       const updates = path.join(groupDir, sessionId, 'updates.jsonl');
       const history = path.join(groupDir, sessionId, 'chat_history.jsonl');
       const file = fs.existsSync(updates) ? updates : history;
@@ -311,6 +310,21 @@ function scanLegacyGrokSessions(
       );
     }
   }
+}
+
+/** Whether `sessionId` is an Agents Window session of one of the Grok Build `roots` (the
+ *  older `sessions` folder holds the CLI's, which no window shows). */
+export function hasAgentsWindowSession(
+  sessionId: string,
+  roots: readonly TranscriptRoot[],
+): boolean {
+  return roots.some(
+    (root) =>
+      root.surface === 'grok-build' &&
+      path.basename(root.path) !== 'sessions' &&
+      (fs.existsSync(path.join(root.path, 'sessions', sessionId)) ||
+        findTranscript(root.path, sessionId) !== undefined),
+  );
 }
 
 /** Recently written local sessions under `roots`. */

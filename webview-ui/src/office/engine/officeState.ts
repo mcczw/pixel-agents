@@ -1,3 +1,9 @@
+import {
+  type ApprovalsDesk,
+  approvalsTiles,
+  findApprovalsDesk,
+  loungeTiles,
+} from '../../../../core/src/layout/approvals.js';
 import { findPath, getWalkableTiles, isWalkable } from '../../../../core/src/layout/tileMap.js';
 import { spotBeside } from '../../../../core/src/layout/visitSpot.js';
 import { pairWorkstations } from '../../../../core/src/layout/workstations.js';
@@ -15,6 +21,8 @@ import {
   MAX_PET_ID_LENGTH,
   PET_HIT_HALF_WIDTH,
   PET_HIT_HEIGHT,
+  USER_CHARACTER_OFFICE_ID,
+  USER_PALETTE,
   WAITING_BUBBLE_DURATION_SEC,
 } from '../../constants.js';
 import { contextUsedShare } from '../contextGauge.js';
@@ -39,6 +47,7 @@ import type {
   TileType as TileTypeVal,
 } from '../types.js';
 import { CharacterState, Direction, PetState, TILE_SIZE } from '../types.js';
+import { ApprovalsLine } from './approvalsLine.js';
 import { tickBlink } from './blink.js';
 import { BuildoutPlayer } from './buildoutPlayer.js';
 import {
@@ -49,6 +58,7 @@ import {
   updateVisit,
 } from './characters.js';
 import { GreeterHandoff } from './greeterHandoff.js';
+import { Lounge } from './lounge.js';
 import { advanceMatrixEffect, startMatrixEffect } from './matrixEffectState.js';
 import { createPet, updatePet } from './petEntity.js';
 import { PiecesController } from './piecesController.js';
@@ -94,7 +104,18 @@ export class OfficeState {
   private shownStates: ReadonlyMap<string, string> = new Map();
   blockedTiles: Set<string>;
   furniture: FurnitureInstance[];
-  walkableTiles: Array<{ col: number; row: number }>;
+  walkableTiles: Array<{ col: number; row: number }> = [];
+  /** Where a stroll may lead: the walkable tiles outside the approvals room (all of them
+   *  without one). */
+  private strollTiles: Tile[] = [];
+  /** The approvals desk and the line in front of it, or null (core's approvals.ts). */
+  approvalsDesk: ApprovalsDesk | null = null;
+  /** The Lounge's seats and walkable tiles; none without a Lounge. */
+  private loungeSeats: Map<string, Seat> = new Map();
+  private loungeFloor: Tile[] = [];
+  /** Seats in the approvals room and the Lounge: a new agent's desk only when no other is
+   *  free, or its Directory is mapped there. */
+  private roomSeats: Set<string> = new Set();
   characters: Map<number, Character> = new Map();
   pets: Pet[] = [];
   /** Accumulated time for furniture animation frame cycling */
@@ -164,6 +185,13 @@ export class OfficeState {
    */
   greeter: Character | null = null;
 
+  /**
+   * The user's own character, at the approvals desk (null without one). Like the greeter
+   * it is no agent and stays out of `characters`: it holds no seat an agent could have,
+   * never moves, and has no label, card or terminal.
+   */
+  userCharacter: Character | null = null;
+
   /** World-space point the camera drifts to while the greeter is up
    *  (the Intro's dialog recomputes it every frame: the greeter, centred in what the
    *  dialog leaves of the office). An explicit cameraTarget outranks it. */
@@ -209,7 +237,25 @@ export class OfficeState {
           taken: this.takenTiles({ except: ch.id, destinations: true }),
         }),
       ),
-    sendToSeat: (id) => this.sendToSeat(id),
+    walkToSeat: (ch) => this.walkToSeat(ch),
+  });
+
+  /** The line of agents waiting on the user, in front of the approvals desk. */
+  readonly approvals = new ApprovalsLine({
+    characters: this.characters,
+    spots: () => this.approvalsDesk?.line ?? [],
+    stand: (id, spot, onLost) => this.visits.standInLine(id, spot, onLost),
+    leave: (id) => this.visits.leaveLine(id),
+  });
+
+  /** Where agents go once their turn is over. */
+  readonly lounge = new Lounge({
+    characters: this.characters,
+    seats: () => this.loungeSeats,
+    tiles: () => this.loungeFloor,
+    taken: (ch) => this.takenTiles({ except: ch.id, destinations: true }),
+    pathTo: (ch, to) => this.pathTo(ch, to),
+    walkToSeat: (ch) => this.walkToSeat(ch),
   });
 
   /** The greeter becoming the tutorial's Guide: its walk to a seat, then the Guide taking its place. */
@@ -245,12 +291,56 @@ export class OfficeState {
     this.layout = layout || createDefaultLayout();
     this.tileMap = layoutToTileMap(this.layout);
     this.seats = layoutToSeats(this.layout.furniture);
-    this.seatWorkstations = pairWorkstations(activeCatalog(), this.seats, this.layout.furniture);
     this.blockedTiles = getBlockedTiles(this.layout.furniture);
+    this.readRooms();
     this.furniture = layoutToFurnitureInstances(this.layout.furniture);
-    this.walkableTiles = getWalkableTiles(this.tileMap, this.blockedTiles);
     // Pets are built last because they need walkableTiles populated for spawn.
     this.rebuildPetsFromLayout(this.layout);
+  }
+
+  /** What the rooms an Area names mean for the seats and tiles just read off the layout:
+   *  the approvals desk (its chair is the user's, no agent's), the line, the Lounge. */
+  private readRooms(): void {
+    const { layout } = this;
+    this.approvalsDesk = findApprovalsDesk(activeCatalog(), layout);
+    const user = this.approvalsDesk?.user;
+    if (user?.seatId) this.seats.delete(user.seatId);
+    if (user) this.blockedTiles.add(`${user.col},${user.row}`);
+    this.seatWorkstations = pairWorkstations(activeCatalog(), this.seats, layout.furniture);
+    this.walkableTiles = getWalkableTiles(this.tileMap, this.blockedTiles);
+
+    const approvals = this.approvalsDesk ? approvalsTiles(layout) : new Set<string>();
+    const lounge = loungeTiles(layout);
+    const elsewhere = this.walkableTiles.filter((t) => !approvals.has(`${t.col},${t.row}`));
+    this.strollTiles = elsewhere.length > 0 ? elsewhere : this.walkableTiles;
+    this.loungeFloor = this.walkableTiles.filter((t) => lounge.has(`${t.col},${t.row}`));
+    this.loungeSeats = new Map();
+    this.roomSeats = new Set();
+    for (const [uid, seat] of this.seats) {
+      const at = `${seat.seatCol},${seat.seatRow}`;
+      if (lounge.has(at)) this.loungeSeats.set(uid, seat);
+      if (lounge.has(at) || approvals.has(at)) this.roomSeats.add(uid);
+    }
+    this.seatUser(user ?? null);
+  }
+
+  /** Put the user's own character at the approvals desk, or take it away. */
+  private seatUser(at: ApprovalsDesk['user'] | null): void {
+    if (!at) {
+      this.userCharacter = null;
+      return;
+    }
+    const ch =
+      this.userCharacter ?? createCharacter(USER_CHARACTER_OFFICE_ID, USER_PALETTE, null, null, 0);
+    ch.isUser = true;
+    ch.isActive = false;
+    ch.state = at.seatId ? CharacterState.TYPE : CharacterState.IDLE;
+    ch.dir = at.dir;
+    ch.tileCol = at.col;
+    ch.tileRow = at.row;
+    ch.x = at.col * TILE_SIZE + TILE_SIZE / 2;
+    ch.y = at.row * TILE_SIZE + TILE_SIZE / 2;
+    this.userCharacter = ch;
   }
 
   /** Rebuild all derived state from a new layout. Reassigns existing characters.
@@ -261,10 +351,11 @@ export class OfficeState {
     this.layout = layout;
     this.tileMap = layoutToTileMap(layout);
     this.seats = layoutToSeats(layout.furniture);
-    this.seatWorkstations = pairWorkstations(activeCatalog(), this.seats, layout.furniture);
     this.blockedTiles = getBlockedTiles(layout.furniture);
+    this.readRooms();
+    this.approvals.layoutChanged();
+    this.lounge.layoutChanged();
     this.rebuildFurnitureInstances();
-    this.walkableTiles = getWalkableTiles(this.tileMap, this.blockedTiles);
 
     // Shift character positions when grid expands left/up
     if (shift && (shift.col !== 0 || shift.row !== 0)) {
@@ -307,8 +398,8 @@ export class OfficeState {
             ch.tileCol < layout.cols &&
             ch.tileRow >= 0 &&
             ch.tileRow < layout.rows;
-          if (ch.errands?.length && inGrid) {
-            // Away on a visit: keep it there; it re-paths on the new layout.
+          if ((ch.errands?.length || ch.lounge) && inGrid) {
+            // Away on a visit, or in the Lounge: keep it there; it re-paths on the new layout.
             ch.path = [];
             ch.moveProgress = 0;
             continue;
@@ -480,8 +571,10 @@ export class OfficeState {
 
   /** The free seat closest to a tile (teammates beside their lead), by seatChoices. */
   private closestSeatChoice(col: number, row: number): string | null {
-    const choices = new Set(this.seatChoices());
-    return closestFreeSeat(this.seats, col, row, (uid) => choices.has(uid));
+    const choices = this.seatChoices();
+    const desks = choices.filter((uid) => !this.roomSeats.has(uid));
+    const allowed = new Set(desks.length > 0 ? desks : choices);
+    return closestFreeSeat(this.seats, col, row, (uid) => allowed.has(uid));
   }
 
   /** Find the area label assigned to a seat's tile, or null. Public for e2e
@@ -525,7 +618,7 @@ export class OfficeState {
    *            Area labels, prefer free seats whose tile is labeled with one
    *            of those areas.
    *   Stage 2: Prefer free seats whose tile has NO area label (unzoned).
-   *   Stage 3: Any free seat.
+   *   Stage 3: Any free seat, those of the approvals room and the Lounge last.
    *
    * Each stage routes through `pickFromSeats` for the PC-bias rule, over
    * `seatChoices` (a seat at a PC with a live PC shell only once no other is
@@ -555,8 +648,9 @@ export class OfficeState {
     const pick2 = this.pickFromSeats(unzoned);
     if (pick2) return pick2;
 
-    // Stage 3 — any free seat.
-    return this.pickFromSeats(freeSeats);
+    // Stage 3 — any free seat, the rooms agents only visit last.
+    const desks = freeSeats.filter((uid) => !this.roomSeats.has(uid));
+    return this.pickFromSeats(desks) ?? this.pickFromSeats(freeSeats);
   }
 
   /** The way a lead's sub-agents face: its seat's way (how it sits to work),
@@ -964,10 +1058,12 @@ export class OfficeState {
     }
   }
 
-  /** Reassign an agent from their current seat to a new seat */
-  reassignSeat(agentId: number, seatId: string): void {
+  /** Reassign an agent from their current seat to a new seat. `byUser`: a seat the user
+   *  picked, so it goes there now even when it would rest in the Lounge. */
+  reassignSeat(agentId: number, seatId: string, byUser = false): void {
     const ch = this.characters.get(agentId);
     if (!ch) return;
+    if (byUser && ch.lounge) this.takeInHand(ch);
     // Unassign old seat
     if (ch.seatId) {
       const old = this.seats.get(ch.seatId);
@@ -1028,24 +1124,56 @@ export class OfficeState {
     }
   }
 
-  /** Send an agent back to their currently assigned seat */
+  /** Send an agent back to their currently assigned seat (the user's word). */
   sendToSeat(agentId: number): void {
     const ch = this.characters.get(agentId);
     if (!ch || !ch.seatId) return;
-    this.visits.drop(ch); // the user's word ends a visit (a Message show too)
-    const seat = this.seats.get(ch.seatId);
+    this.takeInHand(ch);
+    this.walkToSeat(ch);
+  }
+
+  /** The user moves a character by hand: that ends a visit (a Message show too), a place
+   *  in the approvals line, and a stay in the Lounge. */
+  private takeInHand(ch: Character): void {
+    this.visits.drop(ch);
+    this.lounge.leave(ch);
+    ch.handPlaced = true;
+  }
+
+  /** The way from where a character stands to a tile, its own seat and any chair on that
+   *  tile open to it: the step under way first, so it never jumps back. Null when there is
+   *  none; empty when it is there already. */
+  private pathTo(ch: Character, to: Tile): Tile[] | null {
+    const next = ch.moveProgress > 0 ? ch.path[0] : undefined;
+    const from = next ?? { col: ch.tileCol, row: ch.tileRow };
+    if (from.col === to.col && from.row === to.row) return next ? [next] : [];
+    const target = `${to.col},${to.row}`;
+    const rest = this.withOwnSeatUnblocked(ch, () => {
+      const blocked = this.blockedTiles.delete(target);
+      const path = findPath(from.col, from.row, to.col, to.row, this.tileMap, this.blockedTiles);
+      if (blocked) this.blockedTiles.add(target);
+      return path;
+    });
+    if (rest.length === 0) return null;
+    return next ? [next, ...rest] : rest;
+  }
+
+  /** Set a character off to its assigned seat, or sit it down when it is there (or has no
+   *  way there). */
+  private walkToSeat(ch: Character): void {
+    const seat = ch.seatId ? this.seats.get(ch.seatId) : undefined;
     if (!seat) return;
-    const path = this.withOwnSeatUnblocked(ch, () =>
-      findPath(ch.tileCol, ch.tileRow, seat.seatCol, seat.seatRow, this.tileMap, this.blockedTiles),
-    );
-    if (path.length > 0) {
+    const path = this.pathTo(ch, { col: seat.seatCol, row: seat.seatRow });
+    if (path && path.length > 0) {
       ch.path = path;
-      ch.moveProgress = 0;
+      if (ch.state !== CharacterState.WALK) ch.moveProgress = 0;
       ch.state = CharacterState.WALK;
       ch.frame = 0;
       ch.frameTimer = 0;
     } else {
       // Already at seat — sit down
+      ch.path = [];
+      ch.moveProgress = 0;
       ch.state = CharacterState.TYPE;
       ch.dir = seat.facingDir;
       ch.frame = 0;
@@ -1069,7 +1197,7 @@ export class OfficeState {
       findPath(ch.tileCol, ch.tileRow, col, row, this.tileMap, this.blockedTiles),
     );
     if (path.length === 0) return false;
-    this.visits.drop(ch); // the user's word ends a visit (a Message show too)
+    this.takeInHand(ch);
     ch.path = path;
     ch.moveProgress = 0;
     ch.state = CharacterState.WALK;
@@ -1253,6 +1381,7 @@ export class OfficeState {
     const ch = this.characters.get(id);
     if (ch) {
       const turnEnded = !active && ch.isActive;
+      if (active !== ch.isActive) ch.handPlaced = false;
       ch.isActive = active;
       // Only a turn that just ended stands the agent up: one already at rest
       // (restored, or told again on a reconnect) keeps resting.
@@ -1321,15 +1450,27 @@ export class OfficeState {
     if (ch) {
       ch.bubbleType = 'permission';
       ch.bubbleTimer = 0;
+      if (!ch.permissionPending) ch.handPlaced = false;
+      ch.permissionPending = true;
     }
   }
 
   clearPermissionBubble(id: number): void {
     const ch = this.characters.get(id);
-    if (ch && ch.bubbleType === 'permission') {
+    if (!ch) return;
+    ch.permissionPending = false;
+    if (ch.bubbleType === 'permission') {
       ch.bubbleType = null;
       ch.bubbleTimer = 0;
     }
+  }
+
+  /** Whatever an agent waited on the user for is unknown again (a reconnect: the snapshot's
+   *  replay says anew who still waits). */
+  clearWaits(id: number): void {
+    this.clearPermissionBubble(id);
+    const ch = this.characters.get(id);
+    if (ch) ch.waitingAwaitingInput = false;
   }
 
   showWaitingBubble(id: number, awaitingInput = false): void {
@@ -1337,15 +1478,18 @@ export class OfficeState {
     if (ch) {
       ch.bubbleType = 'waiting';
       ch.waitingAwaitingInput = awaitingInput;
+      ch.permissionPending = false;
       ch.bubbleTimer = WAITING_BUBBLE_DURATION_SEC;
     }
   }
 
-  /** Dismiss bubble on click — permission: instant, waiting: quick fade */
+  /** Dismiss bubble on click — permission: instant (but it stays up in the approvals line,
+   *  where it says what the agent stands there for), waiting: quick fade */
   dismissBubble(id: number): void {
     const ch = this.characters.get(id);
     if (!ch || !ch.bubbleType) return;
     if (ch.bubbleType === 'permission') {
+      if (this.visits.inLine(ch)) return;
       ch.bubbleType = null;
       ch.bubbleTimer = 0;
     } else if (ch.bubbleType === 'waiting') {
@@ -1544,6 +1688,10 @@ export class OfficeState {
       this.greeter = null;
     }
 
+    if (this.userCharacter) tickBlink(this.userCharacter, dt, false);
+
+    this.approvals.update(dt);
+
     const toDelete: number[] = [];
     for (const ch of this.characters.values()) {
       tickBlink(ch, dt, ch.state === CharacterState.TYPE);
@@ -1567,12 +1715,17 @@ export class OfficeState {
           this.tileMap,
           this.blockedTiles,
         );
-      } else if (!this.visits.step(ch, dt)) {
+      } else if (this.visits.step(ch, dt)) {
+        this.lounge.leave(ch);
+      } else if (!this.lounge.step(ch, dt)) {
         // On no errand: the usual FSM. Temporarily unblock own seat so
         // character can pathfind to it
+        const strolls = ch.wanderCount;
         this.withOwnSeatUnblocked(ch, () =>
-          updateCharacter(ch, dt, this.walkableTiles, this.seats, this.tileMap, this.blockedTiles),
+          updateCharacter(ch, dt, this.strollTiles, this.seats, this.tileMap, this.blockedTiles),
         );
+        // It has been where the user put it long enough to stroll off again.
+        if (ch.wanderCount > strolls) ch.handPlaced = false;
       }
 
       if (ch.saying) {
@@ -1601,7 +1754,7 @@ export class OfficeState {
 
     // ── Pet FSM ────────────────────────────────────────────────
     for (const pet of this.pets) {
-      updatePet(pet, dt, this.walkableTiles, this.characters, this.tileMap, this.blockedTiles);
+      updatePet(pet, dt, this.strollTiles, this.characters, this.tileMap, this.blockedTiles);
 
       // Tick heart bubble timer (mirrors character waiting-bubble pattern)
       if (pet.bubbleType) {
@@ -1632,10 +1785,12 @@ export class OfficeState {
 
   /** Everything the renderer draws: the agents plus, while the first-run ask
    *  is up, the consent greeter. This is the ONE place the greeter joins the
-   *  agents — every other consumer reads `characters` and gets agents only. */
+   *  agents — every other consumer reads `characters` and gets agents only — and the user's
+   *  own character likewise. */
   getCharacters(): Character[] {
     const chars = Array.from(this.characters.values());
     if (this.greeter) chars.push(this.greeter);
+    if (this.userCharacter) chars.push(this.userCharacter);
     return chars;
   }
 
@@ -1648,6 +1803,11 @@ export class OfficeState {
       if (characterHit(ch, worldX, worldY)) return ch.id;
     }
     return null;
+  }
+
+  /** Is the user's own character under this point? (It is no agent: a click on it does nothing.) */
+  userAt(worldX: number, worldY: number): boolean {
+    return this.userCharacter !== null && characterHit(this.userCharacter, worldX, worldY);
   }
 
   /** Is the Intro's greeter under this point? (It is no agent: hovered, never clicked.) */

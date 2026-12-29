@@ -48,6 +48,8 @@ export interface AgentState {
    *  Kept by AgentStateStore.setAgentStatus beside `turnStatus`. */
   awaitingAnswer?: boolean;
   permissionSent: boolean;
+  /** The hook call running when the permission was asked for: its end ends the wait. */
+  permissionToolId?: string;
   hadToolsInTurn: boolean;
   /** A prompt was read from the transcript and no assistant record since: the
    *  turn it started has written nothing yet (transcriptParser). */

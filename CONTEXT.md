@@ -110,6 +110,10 @@ _Avoid_: prompt (that's what the user types), chat, DM
 The row of cards for the office's terminals: one card per running main agent (teammates and sub-agents get none) and one per live PC shell, in one order the user can drag and every open office shares. Pressing a card reaches its agent or shell. A PC shell's card shows the PC switched on, and names its Directory only where the PC offered a choice of several, with no status dot and no context gauge, since a shell is not an agent; its × ends the shell, asking first while a command still runs in it.
 _Avoid_: agent list, tabs, roster (that's the characters to launch as)
 
+**User's character**:
+The one character that stands for the user: it sits at the approvals desk and never moves. It is no agent: it has no session, card or label, and no agent is ever given its look. It is named "You" and wears a crown until the user restyles it in the Characters view; it can't be deleted.
+_Avoid_: boss, player, avatar
+
 **Roster**:
 The characters an agent can be launched as, one card each, most recently launched first — opened by the arrow beside the New agent button. Picking one launches a new agent wearing it; its `+ New` adds a character to the cast (it launches nothing).
 _Avoid_: agent picker, agents (it lists characters, not running agents), card bar
@@ -233,6 +237,12 @@ A decorative layer painted over floor tiles.
 A named, coloured region of tiles. Areas exist so directories can be mapped to them, and they are how people point at a part of the office ("the blue room"). Creating a room means making an Area (usually with floor and walls round it); deleting one removes the Area and its tiles.
 _Avoid_: zone, region, room (what people call an Area; accept it in requests, don't make it a separate thing)
 
+**Approvals desk**:
+The desk in the Area named `Approvals`, with the user's character behind it. Agents waiting for the user (awaiting a permission, or waiting for input) leave their desks and stand in line in front of it, first come first in line; answered ones walk back and the rest close up. An office without the Area, or without a desk in it, has none, and its agents wait at their own desks.
+
+**Lounge**:
+The Area named `Lounge`, where characters whose agents are done go to sit or stroll. They keep their own desks, and go back to them on the next turn. An office without one has them wander instead.
+
 **Area mapping**:
 The assignment of a directory to one or more areas. Many directories may share an area. Agents launched into a directory prefer seats inside any of its areas.
 
@@ -278,7 +288,7 @@ An animated creature that lives in the office and belongs to no agent. Purely de
 _Avoid_: mascot, animal
 
 **Wander**:
-The stroll a character takes away from its seat while its agent is done. Characters whose agents are waiting for input or awaiting a permission stay seated.
+The stroll a character takes away from its seat while its agent is done. Characters whose agents are done go to the Lounge where there is one, and stroll inside it. Those waiting for input or awaiting a permission don't wander: they stand in line at the approvals desk, or stay seated in an office without one.
 _Avoid_: roam, patrol
 
 **Visit**:

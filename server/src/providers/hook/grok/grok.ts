@@ -10,6 +10,7 @@
  */
 
 import type { AgentEvent, HookProvider } from '../../../../../core/src/provider.js';
+import { agentsWindowPlace } from '../../localTranscripts/sessionPlace.js';
 import { nativeHookPath } from '../shared/hookPaths.js';
 import { hookProcessOf } from '../shared/hookPayload.js';
 import { activityToolName, formatToolStatus, readingToolNames } from '../shared/toolStatus.js';
@@ -122,6 +123,7 @@ export const grokProvider: HookProvider = {
   normalizeHookEvent,
   hookScriptName: GROK_HOOK_SCRIPT_NAME,
   hooksOnly: true,
+  sessionPlace: (sessionId) => agentsWindowPlace(sessionId),
 
   installHooks: async () => installerInstallHooks(),
   uninstallHooks: async () => installerUninstallHooks(),

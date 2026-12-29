@@ -14,6 +14,7 @@ import {
   type Rgba,
 } from '../../core/src/characters/wardrobe.js';
 import { DEFAULT_CHARACTER_PROFILES } from '../../core/src/defaultCharacterProfiles.js';
+import { withUserCharacter } from '../../core/src/userCharacter.js';
 import { startOfficeSync } from '../src/characters/officeSprites.js';
 import { getCharacterSprites } from '../src/office/sprites/spriteData.js';
 import { Direction } from '../src/office/types.js';
@@ -41,7 +42,7 @@ const manifest = parseWardrobeManifest(
 const renderer = new CharacterRenderer(decodeWardrobe(manifest, files, EYE_FOLDERS));
 
 function sync(profiles: readonly CharacterProfile[]): () => void {
-  const state = { renderer, profiles };
+  const state = { renderer, profiles, roster: withUserCharacter([...profiles]) };
   return startOfficeSync({ subscribe: () => () => {}, getState: () => state as never });
 }
 

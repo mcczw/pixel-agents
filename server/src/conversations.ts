@@ -25,6 +25,7 @@ import {
 } from './constants.js';
 import { writeJsonAtomic } from './jsonFileWatcher.js';
 import { realPath } from './pathKey.js';
+import { isSessionId } from './sessionId.js';
 import { transcriptSuffix } from './transcriptNames.js';
 import type { AgentState } from './types.js';
 import { worktreePathIn } from './worktreeLocation.js';
@@ -340,9 +341,6 @@ export function liveSessions(store: AgentStateStore): Map<string, LiveSession> {
   );
 }
 
-/** A resumable session id: a UUID, never anything a CLI could read as a flag. */
-const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** What resuming a conversation needs, checked. */
 export interface ResumeRequest {
   sessionId: string;
@@ -372,7 +370,7 @@ export function resumeRequest(
 ): ResumeRequest | null {
   if (!provider.conversationTitle || !provider.buildLaunchCommand) return null;
   const { sessionId, directoryPath } = msg;
-  if (typeof sessionId !== 'string' || !SESSION_ID_PATTERN.test(sessionId)) return null;
+  if (!isSessionId(sessionId)) return null;
   if (typeof directoryPath !== 'string') return null;
   // Already in the office: nothing to bring back.
   if ([...store].some(([, agent]) => agent.sessionId === sessionId)) return null;
@@ -408,7 +406,7 @@ export function resumeRefusal(
   msg: { sessionId?: unknown; directoryPath?: unknown },
 ): string {
   const { sessionId, directoryPath } = msg;
-  if (typeof sessionId !== 'string' || !SESSION_ID_PATTERN.test(sessionId)) {
+  if (!isSessionId(sessionId)) {
     return `${String(sessionId)} is not a session id: a session id is a UUID (list_agents shows each agent's transcript, named after it).`;
   }
   for (const [id, agent] of store) {

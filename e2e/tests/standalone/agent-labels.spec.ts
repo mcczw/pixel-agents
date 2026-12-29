@@ -10,6 +10,7 @@ import {
   sessionStartStartup,
   stop,
 } from '../../helpers/hooks';
+import { buildSeedLayout } from '../../helpers/layout-seed';
 import {
   expectOverlayCount,
   expectOverlayVisible,
@@ -24,10 +25,12 @@ function agentCount(page: Page): Promise<number> {
   return page.evaluate(() => {
     const hooks = (
       window as unknown as {
-        __pixelAgentsTestHooks?: { getCharacters?: () => Array<{ isGreeter?: boolean }> };
+        __pixelAgentsTestHooks?: {
+          getCharacters?: () => Array<{ isGreeter?: boolean; isUser?: boolean }>;
+        };
       }
     ).__pixelAgentsTestHooks;
-    return hooks?.getCharacters?.().filter((ch) => !ch.isGreeter).length ?? 0;
+    return hooks?.getCharacters?.().filter((ch) => !ch.isGreeter && !ch.isUser).length ?? 0;
   });
 }
 
@@ -185,6 +188,9 @@ function labelAndBubble(page: Page, id: string) {
 }
 
 test.describe('Standalone / the permission bubble switch', () => {
+  // No approvals desk: in its line a label stands beside its agent, bubble or not.
+  test.use({ standaloneOptions: { seedLayout: buildSeedLayout({ cols: 12, rows: 12 }) } });
+
   test('off, a permission request draws no "…" speech bubble and its label still reads Needs approval; on again, it returns @area:standalone', async ({
     page,
     standalone,

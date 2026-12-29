@@ -28,6 +28,7 @@ export type ServerMessage =
   | AgentContextUsage
   | AgentVisit
   | AgentMessageShow
+  | SessionNotOpened
   | LayoutPictureRequest
   | LayoutLoaded
   | AgentLayoutEditStatus
@@ -310,6 +311,12 @@ export interface AgentMessageShow {
   fromId: number;
   toIds: number[];
   gist: string;
+}
+
+export interface SessionNotOpened {
+  type: 'sessionNotOpened';
+  id: number;
+  reason: string;
 }
 
 export interface LayoutPictureRequest {

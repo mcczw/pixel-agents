@@ -425,6 +425,11 @@ export class AgentRuntime {
     this.hookEventHandler.handleEvent(providerId, event as HookEvent);
   }
 
+  /** The provider an agent's session belongs to. */
+  providerOf(agent: AgentState): HookProvider {
+    return this.hookEventHandler.providerOf(agent);
+  }
+
   /**
    * Poll `provider` until the runtime stops, routing its sessions like a
    * hooks-only provider's (the same adoption policy decides what shows).

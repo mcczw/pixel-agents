@@ -4,6 +4,7 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_CHARACTER_PROFILES } from '../../core/src/defaultCharacterProfiles.js';
+import { DEFAULT_USER_CHARACTER, withUserCharacter } from '../../core/src/userCharacter.js';
 import { AgentStateStore } from '../src/agentStateStore.js';
 import {
   getCharacterProfiles,
@@ -11,6 +12,7 @@ import {
   handleCharacterProfilesClientMessage,
   watchCharacterProfiles,
 } from '../src/characterProfilesPersistence.js';
+import { getRoster } from '../src/characterProfilesStore.js';
 import { getPaletteCount } from '../src/paletteAssigner.js';
 import { removeTempDir } from './helpers/removeTempDir.js';
 
@@ -59,6 +61,41 @@ describe('characterProfilesPersistence', () => {
     }
   });
 
+  it("adds the user's own character to an older file without writing it, after everyone else", () => {
+    const older = [
+      { id: 'two', name: 'Two', body: 'bust', v: 35 },
+      { id: 'one', name: 'One', body: 'flat', v: 35 },
+    ];
+    writeExternally(older);
+    expect(getRoster()).toEqual([...older, DEFAULT_USER_CHARACTER]);
+    expect(getCharacterProfiles()).toEqual(older);
+    expect(getPaletteCount()).toBe(2);
+    expect(JSON.parse(fs.readFileSync(profilesFile(), 'utf-8'))).toEqual(older);
+  });
+
+  it("keeps the user's own look through a save that leaves it out, and never saves a cast of it alone", () => {
+    const one = { id: 'one', name: 'One', body: 'flat', v: 35 };
+    const me = { ...DEFAULT_USER_CHARACTER, name: 'Boss', hat: undefined };
+    const save = (profiles: unknown[]) => {
+      const answers: Array<Record<string, unknown>> = [];
+      handleCharacterProfilesClientMessage(
+        { profiles, saveId: 's' },
+        {
+          broadcast: (m) => answers.push({ ...m, to: 'all' }),
+          reply: (m) => answers.push({ ...m, to: 'sender' }),
+          store: new AgentStateStore(),
+          sharedRefsChanged: () => {},
+        },
+      );
+      return answers[0];
+    };
+    expect(save([me, one])).toMatchObject({ to: 'all' });
+    expect(getRoster().map((p) => p.name)).toEqual(['One', 'Boss']);
+    expect(save([one])).toMatchObject({ to: 'all' });
+    expect(getRoster().map((p) => p.name)).toEqual(['One', 'Boss']);
+    expect(save([me])).toMatchObject({ to: 'sender' });
+  });
+
   it('follows an external rewrite: cache, palette count and a saveId-less broadcast', async () => {
     writeExternally([{ id: 'one', name: 'One', body: 'flat', v: 35 }]);
     expect(getPaletteCount()).toBe(1);
@@ -74,7 +111,11 @@ describe('characterProfilesPersistence', () => {
     writeExternally(next);
 
     await vi.waitFor(() => expect(broadcasts).toHaveLength(1), { timeout: 5000 });
-    expect(broadcasts[0]).toEqual({ type: 'characterProfilesLoaded', profiles: next, items: [] });
+    expect(broadcasts[0]).toEqual({
+      type: 'characterProfilesLoaded',
+      profiles: withUserCharacter(next),
+      items: [],
+    });
     expect(getCharacterProfiles()).toEqual(next);
     expect(getPaletteCount()).toBe(2);
   });
@@ -97,7 +138,12 @@ describe('characterProfilesPersistence', () => {
       },
     );
     expect(answers).toEqual([
-      { type: 'characterProfilesLoaded', profiles: own, items: [], saveId: 'own' },
+      {
+        type: 'characterProfilesLoaded',
+        profiles: withUserCharacter(own),
+        items: [],
+        saveId: 'own',
+      },
     ]);
 
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -131,7 +177,13 @@ describe('characterProfilesPersistence', () => {
 
     it('a save with items persists them beside the profiles and broadcasts both', () => {
       expect(save({ profiles, items: [item], saveId: 's' })).toEqual([
-        { type: 'characterProfilesLoaded', profiles, items: [item], saveId: 's', to: 'all' },
+        {
+          type: 'characterProfilesLoaded',
+          profiles: withUserCharacter(profiles),
+          items: [item],
+          saveId: 's',
+          to: 'all',
+        },
       ]);
       expect(JSON.parse(fs.readFileSync(itemsFile(), 'utf-8'))).toEqual([item]);
       expect(getWardrobeItems()).toEqual([item]);
@@ -152,7 +204,7 @@ describe('characterProfilesPersistence', () => {
       expect(answers).toEqual([
         {
           type: 'characterProfilesLoaded',
-          profiles: DEFAULT_CHARACTER_PROFILES,
+          profiles: withUserCharacter([...DEFAULT_CHARACTER_PROFILES]),
           items: [],
           saveId: 'bad',
           to: 'sender',

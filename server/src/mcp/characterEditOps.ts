@@ -50,6 +50,7 @@ import {
   UNDERWEAR,
 } from '../../../core/src/characters/slots.js';
 import { MAX_DIRECTORY_CHARACTERS } from '../../../core/src/directoryCharacters.js';
+import { agentProfiles, isUserCharacter } from '../../../core/src/userCharacter.js';
 import { remapList } from '../characterRemap.js';
 import { normalizeDirectoryPath } from '../directories.js';
 import { canonicalJson } from './canonicalJson.js';
@@ -272,7 +273,7 @@ export function applyCharacterOps(
     const key = normalizeDirectoryPath(dir.path);
     let entry = touched.get(key);
     if (!entry) {
-      const before = start.profiles;
+      const before = agentProfiles(start.profiles);
       entry = {
         dir,
         list: dir.characters.map((i): DefaultRef =>
@@ -288,7 +289,7 @@ export function applyCharacterOps(
     const note = (text: string) => notes.push(`op ${index} (${op.op}): ${text}`);
     switch (op.op) {
       case 'create_character': {
-        if (profiles.length >= MAX_CHARACTER_PROFILES) {
+        if (agentProfiles(profiles).length >= MAX_CHARACTER_PROFILES) {
           refuse(
             `the roster is full (${MAX_CHARACTER_PROFILES} characters, the most it holds): ` +
               'delete one first (delete_character)',
@@ -305,7 +306,8 @@ export function applyCharacterOps(
         if (sameName(profiles, op.name)) {
           note(`another character is also called ${op.name}: address this one by its id, ${p.id}`);
         }
-        profiles.push(p);
+        // Last among the agents' characters: the user's own stays after them.
+        profiles = [...agentProfiles(profiles), p, ...profiles.filter(isUserCharacter)];
         if (op.ref !== undefined) refs.set(op.ref, p.id);
         created.push({ op: index, id: p.id, name: op.name, ...(op.ref ? { ref: op.ref } : {}) });
         break;
@@ -340,7 +342,12 @@ export function applyCharacterOps(
             `${profiles[at].name || id} (${id}) is the character the Intro's greeter wears, so it can't be deleted`,
           );
         }
-        if (profiles.length === 1)
+        if (isUserCharacter(profiles[at])) {
+          refuse(
+            `${profiles[at].name || id} (${id}) is the user's own character, so it can't be deleted`,
+          );
+        }
+        if (agentProfiles(profiles).length === 1)
           refuse('the roster cannot be empty: create another character first');
         // A character created in this batch and deleted again was never there; one
         // changed and then deleted is only deleted.
@@ -355,6 +362,11 @@ export function applyCharacterOps(
       case 'add_to_directory': {
         const at = resolve(op.character);
         const id = idAt(at);
+        if (isUserCharacter(profiles[at])) {
+          refuse(
+            `${profiles[at].name || id} (${id}) is the user's own character: agents don't wear it`,
+          );
+        }
         const entry = directoryOf(op.directory);
         const was = entry.list.findIndex((d) => 'id' in d && d.id === id);
         const rest = entry.list.filter((_, i) => i !== was);
@@ -410,7 +422,7 @@ export function applyCharacterOps(
   const directoryWrites: Array<{ name: string; path: string; characters: number[] }> = [];
   for (const { dir, list } of touched.values()) {
     const characters = list.flatMap((d) => {
-      if ('external' in d) return [profiles.length + d.external];
+      if ('external' in d) return [agentProfiles(profiles).length + d.external];
       const at = positionOf.get(d.id);
       return at === undefined ? [] : [at];
     });

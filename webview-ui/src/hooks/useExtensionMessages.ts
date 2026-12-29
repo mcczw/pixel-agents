@@ -14,12 +14,14 @@ import type {
   GridShift,
   HooksConsentRequest,
   LayoutBuildout,
+  SessionNotOpened,
 } from '../../../core/src/messages.js';
 import { handleCastMessage } from '../characters/castMessages.js';
 import { castStore } from '../characters/castStore.js';
 import { startOfficeSync } from '../characters/officeSprites.js';
 import { type Card, cardOrderOf } from '../components/cardBar.js';
 import { presentMessage } from '../messages/presentMessage.js';
+import { showSessionNotOpened } from '../messages/sessionNotOpened.js';
 import { playChime } from '../notificationSound.js';
 import { clearAgentContextUsed, setAgentContextUsed } from '../office/contextGauge.js';
 import { applyAgentVisit } from '../office/engine/agentVisit.js';
@@ -343,6 +345,7 @@ export function useExtensionMessages(
       for (const id of incoming) {
         os.setAgentTool(id, null);
         os.setAgentActive(id, false);
+        os.clearWaits(id);
       }
     };
 
@@ -612,9 +615,8 @@ export function useExtensionMessages(
         os.setAgentTool(id, toolName);
         os.setAgentActive(id, true);
         // Don't clear the permission bubble if the hook already confirmed permission is needed
-        if (!permissionActive) {
-          os.clearPermissionBubble(id);
-        }
+        if (permissionActive) os.showPermissionBubble(id);
+        else os.clearPermissionBubble(id);
         // Create sub-agent character for Task/Agent tool subtasks.
         // agentToolStart for Task/Agent is always emitted via JSONL (with the stable
         // toolu_* id), never from the hook path — handlePreToolUse skips these tools.
@@ -977,6 +979,9 @@ export function useExtensionMessages(
         // show at the office's foot as it arrives (offices open at the time only).
         const show = msg as AgentMessageShow;
         presentMessage(os, show);
+      } else if (msg.type === 'sessionNotOpened') {
+        const { id, reason } = msg as SessionNotOpened;
+        showSessionNotOpened(os, id, reason);
       }
     };
     const unsubscribe = transport.onMessage(handler);
