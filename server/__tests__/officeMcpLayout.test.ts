@@ -250,7 +250,7 @@ describe('get_layout and list_catalog (composed server, seeded layout.json)', ()
     }
 
     expect(catalog.floor_patterns).toEqual(
-      Array.from({ length: 9 }, (_, i) => ({ pattern: i + 1 })),
+      Array.from({ length: 12 }, (_, i) => ({ pattern: i + 1 })),
     );
     expect(catalog.wall_sets.slice(0, 2)).toEqual([
       { wall_set: 0, label: 'Plain' },
