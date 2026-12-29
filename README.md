@@ -81,14 +81,15 @@ Open the **Pixel Agents** panel (command palette: **Pixel Agents: Show Panel**).
 
 Start your agents the way you always do. Each one appears with its first event, sits at a desk, animates while it works, and shows **Done** when its turn ends. A chat with no real activity in the last day does not get a character, and opening an old chat does not count as activity. An Agents Window chat with no workspace folder is labelled with its title, or `No folder` when it has none.
 
-| You start                                          | Its character is labelled | Click it to                   |
-| -------------------------------------------------- | ------------------------- | ----------------------------- |
-| A chat in the Agents Window or Cursor's chat panel | `Cursor` / `Grok Build`   | (nothing to focus: see below) |
-| `cursor-agent` in a Cursor terminal                | `Cursor CLI`              | focus that terminal           |
-| `grok` in a Cursor terminal                        | `Grok`                    | focus that terminal           |
-| `cursor-agent` or `grok` in iTerm, tmux            | `Cursor CLI` / `Grok`     | (shown, no terminal to focus) |
+| You start                               | Its character is labelled | Click it to                          |
+| --------------------------------------- | ------------------------- | ------------------------------------ |
+| A chat in the Agents Window             | `Grok Build`              | open the chat there                  |
+| A chat in Cursor's chat panel           | `Cursor`                  | show the chat, in this window        |
+| `cursor-agent` in a Cursor terminal     | `Cursor CLI`              | focus that terminal                  |
+| `grok` in a Cursor terminal             | `Grok`                    | focus that terminal                  |
+| `cursor-agent` or `grok` in iTerm, tmux | `Cursor CLI` / `Grok`     | (selected: the office can't open it) |
 
-- **Cursor chats** can't be focused: Cursor doesn't let extensions reach its chat panels.
+- **A click only shows the session**: it never approves or answers. When a session can't be opened from the office, a note names it and says why. [Details](docs/cursor-and-grok.md#click-to-focus).
 - **`grok` needs folder trust once per project**: answer yes when grok asks, run `/hooks-trust` inside grok, or start it with `grok --trust`. Until then grok skips your hooks there and its sessions don't appear. [More on grok's trust](docs/cursor-and-grok.md#grok-trust-the-folder-once).
 - **Start the Cursor CLI as `cursor-agent`.** Installing grok re-points `agent` to Grok.
 - A window shows the sessions in its own folders and terminals. To see every session on the machine, turn on **Settings → Watch All Sessions**. [Details](docs/cursor-and-grok.md#which-sessions-show-up-where).
