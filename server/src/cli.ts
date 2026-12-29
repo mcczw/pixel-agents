@@ -11,6 +11,7 @@
 import * as path from 'path';
 
 import type { HookProvider } from '../../core/src/provider.js';
+import { settingsSnapshot } from './adapterSettings.js';
 import { AgentRuntime } from './agentRuntime.js';
 import { AgentStateStore } from './agentStateStore.js';
 import { buildAssetCache } from './assetReload.js';
@@ -42,8 +43,9 @@ import { composeOfficeMcp, type OfficeMcpFeature } from './mcp/composeOfficeMcp.
 import { terminalGuard } from './mcp/messaging.js';
 import type { OfficePlaceFacts } from './officeFacts.js';
 import { isInsideFolder } from './pathKey.js';
-import { bindCloudAgentsPoll } from './providers/cloudAgents/keyStore.js';
+import { bindCloudAgentsPoll, pollCloudAgentsNow } from './providers/cloudAgents/keyStore.js';
 import { cloudAgentsPoller } from './providers/cloudAgents/poller.js';
+import { onCloudAgentsStatusChange } from './providers/cloudAgents/status.js';
 import {
   claudeProvider,
   copyProviderHookScript,
@@ -383,6 +385,17 @@ async function main(): Promise<void> {
         }),
       ),
     );
+    onCloudAgentsStatusChange(() => {
+      store.broadcast({
+        ...settingsSnapshot(adapter, {
+          extensionVersion: process.env.PIXEL_AGENTS_VERSION ?? '',
+          uploadDirectory: true,
+        }),
+      });
+    });
+    // The first round is otherwise a full interval away, and Settings would
+    // keep saying the key is still loading until then.
+    void pollCloudAgentsNow();
 
     // Agents whose terminals outlived the last server (--pty-host): back in
     // the office before any browser connects.

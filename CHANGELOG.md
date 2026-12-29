@@ -15,6 +15,7 @@
 
 ### Fixes
 
+- **Cloud agents key on reload** — While Pixel Agents reloads and the saved cloud agents key is still being read, Settings says the key is still loading. It does not say the key was forgotten or cleared. The saved key is kept.
 - **Add Directory path** — A Directory path is the folder's full path, or one under `~`. The folder checked is the one that path names.
 - **Grok Build status and labels** — A chat is Thinking only while a turn is running. Opening an idle chat, including one with no workspace folder, does not mark it busy. A session with no folder is labelled with its title, or `No folder`. A chat with no real activity in the last day gets no character; opening it does not count. Finished chats leave the office shortly after they go quiet. The same one-day rule applies to Cursor, `cursor-agent`, the `grok` CLI, and Claude Code where those paths create characters.
 
