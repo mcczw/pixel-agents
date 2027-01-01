@@ -1,6 +1,7 @@
 /**
  * Tile edits: floor painting, walls and their wall sets, wall-tool strokes, and
- * the erase tool's tile (which also deletes the furniture it passes through).
+ * the erase tool's tile (peels carpet first; otherwise VOID and the furniture
+ * it passes through).
  * Pure: each returns a new layout (or the same one when nothing changes).
  */
 
@@ -8,6 +9,7 @@ import type { FurnitureCatalog } from '../catalog.js';
 import { DEFAULT_NEUTRAL_COLOR } from '../constants.js';
 import type { ColorValue, OfficeLayout, TileType as TileTypeVal } from '../types.js';
 import { TileType } from '../types.js';
+import { eraseCarpet } from './areas.js';
 import { removeFurnitureAt } from './furniture.js';
 
 /** Whether two tile colours are the same (both absent counts as the same). */
@@ -111,9 +113,11 @@ export function paintWall(
 }
 
 /**
- * One tile of an erase stroke: clear it to VOID and delete any furniture it
- * passes through. Returns new layout (immutable); unchanged when the tile is
- * out of bounds or already bare VOID.
+ * One tile of an erase stroke. A carpet on the tile is peeled first: the
+ * carpet goes and the floor (and any furniture) stays. With no carpet, the
+ * tile is cleared to VOID and any furniture the stroke passes through is
+ * deleted. Returns new layout (immutable); unchanged when the tile is out of
+ * bounds or already bare VOID.
  */
 export function eraseTile(
   catalog: FurnitureCatalog,
@@ -123,6 +127,7 @@ export function eraseTile(
 ): OfficeLayout {
   if (col < 0 || col >= layout.cols || row < 0 || row >= layout.rows) return layout;
   const idx = row * layout.cols + col;
+  if ((layout.carpetTiles?.[idx] ?? null) !== null) return eraseCarpet(layout, col, row);
   const cleared =
     layout.tiles[idx] === TileType.VOID ? layout : paintTile(layout, col, row, TileType.VOID);
   return removeFurnitureAt(catalog, cleared, col, row);

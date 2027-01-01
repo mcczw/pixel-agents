@@ -13,6 +13,7 @@ import {
   catalogEntry,
   createFurnitureCatalog,
   Direction,
+  eraseCarpet,
   eraseTile,
   expandLayout,
   findPath,
@@ -22,6 +23,7 @@ import {
   layoutToSeats,
   migrateLayoutColors,
   type OfficeLayout,
+  paintCarpet,
   pairWorkstations,
   placeNewFurniture,
   rotatedType,
@@ -167,6 +169,37 @@ describe('edits', () => {
     const erased = eraseTile(catalog, layout, 3, 3);
     expect(erased.tiles[3 * 8 + 3]).toBe(TileType.VOID);
     expect(erased.furniture).toHaveLength(0);
+  });
+
+  it('erasing a carpeted tile peels the carpet and leaves the floor', () => {
+    const idx = 3 * 8 + 3;
+    const carpeted = paintCarpet(room(8, 8), 3, 3, 0);
+    const peeled = eraseTile(catalog, carpeted, 3, 3);
+    expect(peeled.carpetTiles?.[idx] ?? null).toBeNull();
+    expect(peeled.tiles[idx]).toBe(TileType.FLOOR_1);
+    expect(eraseTile(catalog, peeled, 3, 3).tiles[idx]).toBe(TileType.VOID);
+  });
+
+  it('erasing a carpeted tile leaves furniture on that tile', () => {
+    const placed = placeNewFurniture(catalog, room(8, 8), 'DESK_FRONT', 2, 2, null);
+    const carpeted = paintCarpet(placed, 3, 3, 0);
+    const peeled = eraseTile(catalog, carpeted, 3, 3);
+    expect(peeled.carpetTiles?.[3 * 8 + 3] ?? null).toBeNull();
+    expect(peeled.tiles[3 * 8 + 3]).toBe(TileType.FLOOR_1);
+    expect(peeled.furniture).toHaveLength(1);
+  });
+
+  it('erasing leftover carpet on VOID clears the carpet and stays VOID', () => {
+    const idx = 3 * 8 + 3;
+    const voided = eraseTile(catalog, room(8, 8), 3, 3);
+    const leftover = {
+      ...voided,
+      carpetTiles: voided.tiles.map((_, i) => (i === idx ? { variant: 0 } : null)),
+    };
+    const peeled = eraseTile(catalog, leftover, 3, 3);
+    expect(peeled.carpetTiles?.[idx] ?? null).toBeNull();
+    expect(peeled.tiles[idx]).toBe(TileType.VOID);
+    expect(eraseCarpet(peeled, 3, 3)).toBe(peeled);
   });
 
   it('grows the grid, shifting furniture when it grows left', () => {

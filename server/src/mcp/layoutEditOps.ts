@@ -458,7 +458,12 @@ function applyOp(
       const catalog = needCatalog(start);
       const list = tileList(layout, op.tiles);
       let next = layout;
-      for (const t of list) next = eraseTile(catalog, next, t.col, t.row);
+      // The editor peels carpet on the first erase; an agent's erase is the
+      // whole hole: carpet, then VOID and the furniture standing there.
+      for (const t of list) {
+        next = eraseCarpet(next, t.col, t.row);
+        next = eraseTile(catalog, next, t.col, t.row);
+      }
       const removed = layout.furniture.length - next.furniture.length;
       if (removed)
         note(`removed ${removed} furniture item${removed === 1 ? '' : 's'} standing there`);

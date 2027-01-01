@@ -18,7 +18,7 @@ Toggle via "Layout" button. Tools: SELECT (default), Floor paint, Wall paint, Er
 
 **Multi-stage Esc**: exit furniture pick → deselect catalog → close tool tab → deselect furniture → close editor.
 
-**Erase tool**: Sets tiles to `TileType.VOID` (transparent, non-walkable, no furniture) **and deletes any furniture whose footprint the stroke passes through** (`removeFurnitureAt`). Right-click in floor/wall/erase tools also erases to VOID + furniture (drag-erasing supported). Context menu suppressed in edit mode.
+**Erase tool**: A carpet on the tile is peeled first (`eraseTile`): the carpet is removed and the floor (and any furniture) stays, so a second erase can then clear the floor. With no carpet, the tile is set to `TileType.VOID` (transparent, non-walkable, no furniture) **and any furniture whose footprint the stroke passes through is deleted** (`removeFurnitureAt`). Right-click in floor/wall/erase tools uses the same `eraseTile` (drag-erasing supported). The carpet tool's own right-click still only clears carpet (`eraseCarpet`). Context menu suppressed in edit mode.
 
 **Grid expansion**: In floor/wall/erase tools, a ghost border (dashed outline) appears 1 tile outside the grid. Clicking a ghost tile calls `expandLayout()` to grow the grid by 1 tile in that direction. New tiles are VOID. Furniture positions and character positions shift when expanding left/up. Max: `MAX_COLS`×`MAX_ROWS` (64×64). Default: `DEFAULT_COLS`×`DEFAULT_ROWS` (20×11). Characters outside bounds after resize relocated to random walkable tiles.
 

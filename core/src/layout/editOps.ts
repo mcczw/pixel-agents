@@ -1,6 +1,7 @@
 /**
  * Every pure edit of an office layout, one family per file under editOps/:
- * tiles (floor and wall painting, wall sets, erase with furniture removal),
+ * tiles (floor and wall painting, wall sets, erase: peel carpet first, else
+ * VOID with furniture removal),
  * furniture (placement rules, surface riders, moving, copying, rotation and
  * on/off toggling), areas (carpets and Areas), grid (expansion and shrinking)
  * and pets. Each returns a new layout (or the same one when nothing changes).

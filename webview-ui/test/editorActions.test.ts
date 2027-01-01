@@ -15,7 +15,9 @@ import { beforeAll, describe, test } from 'vitest';
 
 import {
   dropFurniture,
+  eraseTile,
   furnitureInBox,
+  paintCarpet,
   removeFurnitureGroup,
   rotateFurniture,
   rotateFurnitureGroup,
@@ -308,6 +310,16 @@ describe('a table that has only one orientation', () => {
   test('a table with nothing on it has nothing to turn', () => {
     const layout = floorLayout(12, 12, [{ uid: 'table', type: 'TABLE_FRONT', col: 4, row: 4 }]);
     assert.equal(rotateFurniture(layout, 'table', 'cw'), layout);
+  });
+});
+
+describe('eraseTile peels carpet before the floor', () => {
+  test('a carpeted tile loses the carpet and keeps the floor', () => {
+    const carpeted = paintCarpet(floorLayout(8, 8, []), 3, 3, 0);
+    const peeled = eraseTile(carpeted, 3, 3);
+    assert.equal(peeled.carpetTiles?.[3 * 8 + 3] ?? null, null);
+    assert.equal(peeled.tiles[3 * 8 + 3], TileType.FLOOR_1);
+    assert.equal(eraseTile(peeled, 3, 3).tiles[3 * 8 + 3], TileType.VOID);
   });
 });
 
