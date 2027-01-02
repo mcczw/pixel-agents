@@ -842,8 +842,9 @@ export function useEditorActions(
 
   /**
    * Right-click / right-drag on (col,row): erase with the active tool's own
-   * meaning — area and carpet tools clear their layer, everything else erases
-   * the tile and the furniture it crosses.
+   * meaning — area and carpet tools clear their layer, everything else peels
+   * a carpet if one is there, otherwise voids the tile and the furniture it
+   * crosses.
    */
   const handleEditorEraseAction = useCallback(
     (col: number, row: number) => {

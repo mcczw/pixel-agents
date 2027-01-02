@@ -411,7 +411,7 @@ Toggle via the "Layout" button. Tools: Select (default), Floor paint, Wall paint
 - **Every edit goes through `commitLayout(layout, session)`**: edits sharing `editorState.undoSession` collapse into one undo entry (a stroke, a slider run, one section pick's restyles); 50 levels.
 - **Colour is baked per tile and per item** (`tileColors`, `wallSets`, `PlacedFurniture.color?`): the sliders only set the brush, or restyle what is selected.
 - **Desks carry their riders, and a selection acts as one group**: move, rotate, copy and delete take the whole group, which must fit or nothing happens.
-- **Erase sets tiles to VOID and deletes the furniture under the stroke**; a ghost border grows the grid one tile at a time (default 20×11, max 64×64).
+- **Erase peels a carpet first (floor and furniture stay); with no carpet it sets tiles to VOID and deletes the furniture under the stroke**; a ghost border grows the grid one tile at a time (default 20×11, max 64×64).
 - **Layout model**: `{ version: 1, cols, rows, tiles, furniture, tileColors?, wallSets? }`, persisted by a debounced `saveLayout` → `~/.pixel-agents/layout.json`.
 
 ## Asset System
